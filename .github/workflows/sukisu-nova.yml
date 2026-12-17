@@ -159,7 +159,7 @@ jobs:
           cd sukisu
           test "$(git rev-parse HEAD)" = "c60f21b9e00e35e898f8d21e0612465b76b9beec"
           git tag -d manager-ci >/dev/null 2>&1 || true
-          test "$(git rev-list --count HEAD)" = "9001"
+          test "$(git rev-list --count HEAD)" = "4001"
           test "$(git describe --tags --always)" = "v3.0.0"
           cd ..
           printf '%s  %s\n' \
