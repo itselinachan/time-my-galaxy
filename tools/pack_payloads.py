@@ -6,6 +6,7 @@ Inputs (all tracked in the repository):
     payloads/<BUILD>/profile.json   porter output for that firmware
     payloads/ksud-<KERNEL>          KernelSU helper for that kernel release
     payloads/ksud-next-<KERNEL>     optional KernelSU-Next helper for it
+    payloads/ksud-331-<KERNEL>      optional Samsung KDP KernelSU 3.3.1 helper
 
 Built binaries (from exploit/build.sh):
 
@@ -34,7 +35,7 @@ import time
 import zipfile
 
 CORE = ("wr_timerfd", "wr_exec", "ksud", "profile.json")
-EXECUTABLE = {"wr_timerfd", "wr_exec", "ksud", "ksud-next"}
+EXECUTABLE = {"wr_timerfd", "wr_exec", "ksud", "ksud-next", "ksud-331"}
 SCHEMA = 1
 
 
@@ -128,7 +129,7 @@ def main():
             if not os.path.isfile(path):
                 sys.exit(f"{build}: missing {name} at {path}")
 
-        # A Next helper makes the bundle serve both providers.
+        # Optional helpers make the same bundle serve more providers.
         names = list(CORE)
         providers = ["kernelsu"]
         next_ksud = os.path.join(root, "payloads", f"ksud-next-{release}")
@@ -136,6 +137,11 @@ def main():
             entries["ksud-next"] = next_ksud
             names.append("ksud-next")
             providers.append("kernelsu-next")
+        ksu331 = os.path.join(root, "payloads", f"ksud-331-{release}")
+        if os.path.isfile(ksu331):
+            entries["ksud-331"] = ksu331
+            names.append("ksud-331")
+            providers.append("kernelsu-331")
 
         zip_name = f"payload-{build}.zip"
         zip_path = os.path.join(out, zip_name)

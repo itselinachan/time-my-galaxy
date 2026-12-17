@@ -65,7 +65,34 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Off: KernelSU v3.2.5 · On: KernelSU-Next v3.4.2" />
+                    android:text="Default: KernelSU v3.2.5 · Next: KernelSU-Next v3.4.2" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/TmgBody"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="KernelSU 3.3.1 KDP (experimental)" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/provider331Switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/TmgSmall"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="3.3.1 needs a payload built with ksud-331 (kernel 6.1.162-android14-11). Experimental: keep a hard-reboot path ready." />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/repairButton"

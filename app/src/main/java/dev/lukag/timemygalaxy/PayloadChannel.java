@@ -320,6 +320,11 @@ final class PayloadChannel {
             throw new IOException("payload advertises " + Provider.NEXT_ID
                     + " but is missing " + Provider.NEXT.payloadFile);
         }
+        if (providers.contains(Provider.KSU331_ID)
+                && !hashes.containsKey(Provider.KSU331.payloadFile)) {
+            throw new IOException("payload advertises " + Provider.KSU331_ID
+                    + " but is missing " + Provider.KSU331.payloadFile);
+        }
         return new Manifest(json, raw, signature, build, zipName, zipSha, hashes,
                 providers);
     }

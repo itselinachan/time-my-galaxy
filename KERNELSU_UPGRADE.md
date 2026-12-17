@@ -24,10 +24,69 @@ KDP/RKP/DEFEX late-load compatibility").
 Current fork release **v1.7.6** restores the legacy provider and all
 `payloads/ksud-*` helpers to the original Samsung-patched v3.2.5 builds
 (`tiann/KernelSU` manager v3.2.5 pin, `me.weishu.kernelsu`, versionCode 32525,
-UAPI 5). KernelSU-Next 3.4.2 (`com.rifsxd.ksunext`) and the DirtyFrag/Samsung
-fallback are unchanged. The v3.3.2 upgrade remains blocked until the Samsung
-KDP/RKP/DEFEX/no-patch-text patch is ported to v3.3.2 and rebuilt for each
-target kernel release.
+UAPI 2). KernelSU-Next 3.4.2 (`com.rifsxd.ksunext`) and the DirtyFrag/Samsung
+fallback are unchanged. The stock v3.3.2 LKM remains blocked: the Samsung
+KDP/RKP/DEFEX/no-patch-text patch is not available for v3.3.2.
+
+## Experimental KernelSU v3.3.1 KDP provider (opt-in, v1.7.7)
+
+Release **v1.7.7** adds an opt-in `kernelsu-331` provider for payloads whose
+kernel release is `6.1.162-android14-11` (including all three SM-A376B builds).
+The default provider remains the proven Samsung-patched v3.2.5. Switching to
+3.3.1 requires an explicit confirmation dialog on Tools, pins the official
+KernelSU v3.3.1 manager (versionCode 32680) and stages `ksud-331`. Switching
+back to v3.2.5 reinstalls manager 32525 on the next run.
+
+**Not yet device-verified on SM-A376B.** The reference RootMyS24 build was
+only device-tested on SM-S9280 / `S9280ZHS6EZJ1`. The LKM was compiled from
+official tiann v3.3.1 (`0c0fdb960178fa12d80d6cbcfdcb6ad8be6a865d`) with Samsung
+KDP (`CONFIG_KSU_SAMSUNG_KDP=y`), RKP (`CONFIG_KSU_SAMSUNG_RKP=y`), DEFEX
+(`CONFIG_KSU_SAMSUNG_DEFEX=y`), no-patch-text
+(`CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y`) and the module-effective soft-reboot
+patch. Patches and notices are in `tools/ksu-331/`; CI workflow
+`.github/workflows/ksu-331.yml` builds the LKM with DDK
+`ghcr.io/ylarod/ddk-min:android14-6.1-20260313`, sets vermagic
+`6.1.162-android14-11`, rewrites `module_layout` CRC to the GKI
+`android14-6.1` value `0xea759d7f`, strips it and embeds it into `ksud`.
+
+Build verification (workflow run `50091540991`, commit `1baee10`):
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `tools/ksu-331/patches/0001-samsung-kdp.patch` | 40914 | `ceb2b18445717fd6a8885a087e26c23e61d6e2e90fb7ccb1876848f6b6458980` |
+| `tools/ksu-331/patches/0002-soft-reboot-module-effective.patch` | 2950 | `5bb33c55c0ba062db7d27492cbdc8a59ba2770ca22a8df27d3114a0b6d3619a9` |
+| built `kernelsu.ko` | 430856 | `aa485225153ef91ddefa7075fee0af56ae5bf71779f3b7aedfda9355393a13db` |
+| `payloads/ksud-331-6.1.162-android14-11` | 5150248 | `f1c316357648e4439e3323c62aa6795c30297075fa5bc25115ab21dfb1a3ba3e` |
+
+Checks performed on the built artifacts:
+
+- `kernelsu.ko` `.modinfo` vermagic is exactly
+  `6.1.162-android14-11 SMP preempt mod_unload modversions aarch64`;
+  `__versions` contains `module_layout` CRC `0xea759d7f`.
+- `kernelsu.ko` resolves `prepare_ro_creds`, `kdp_assign_pgd`,
+  `kdp_usecount_dec_and_test`, `inc_rlimit_ucounts`, `dec_rlimit_ucounts`,
+  `get_task_creds`, `set_task_creds` and has kprobe/kretprobe fallbacks;
+  `ksu_patch_text` returns `-EOPNOTSUPP` under no-patch-text.
+- The raw-deflate blob at `0x310f6` inside the built `ksud` inflates to exactly
+  the built `kernelsu.ko` (same 430856 bytes and SHA-256).
+- `ksud` reports `3.3.1 (uapi: 5)`, contains the `--allow-shell` flag and
+  `.ksud-stage` late-load path, and does not contain `--ephemeral`.
+
+Official manager pin for this provider (`Provider.KSU331`):
+
+- package `me.weishu.kernelsu`, versionCode `32680`, version `v3.3.1`
+- `KernelSU_v3.3.1_32680-release.apk`, 13,637,206 B, sha256
+  `b4a059ace71de2fa65cc7f12b1c58d55fc23ab25e057ee4230ce779742abe450`
+- URL `https://github.com/tiann/KernelSU/releases/download/v3.3.1/KernelSU_v3.3.1_32680-release.apk`
+- late-load args `--allow-shell`
+
+Risk and rollback for v3.3.1: a failed load can panic or freeze the device;
+keep Power + Volume Down (~10 s) ready. To return to the proven setup, open the
+app, switch **KernelSU 3.3.1 KDP** off (select v3.2.5) and run again so
+ManagerPin reinstalls 32525 and stages the v3.2.5 helper. To remove the option
+from the repo/payloads entirely, revert the v1.7.7 commit and delete
+`payloads/ksud-331-6.1.162-android14-11`, then push a `payloads:` commit (or
+revert to backup branch `backup/pre-ksu-331-provider` at `1baee10`).
 
 ## v3.3.2 assets examined (attempt branch, not shipped)
 
@@ -89,7 +148,9 @@ Fork-only changes kept in v1.7.6:
   the daemon install.
 - Workflows: `scripts/verify_ksu.sh`, `.github/workflows/ci.yml`,
   `.github/workflows/publish-release.yml`, and PEM-secret `payloads.yml`.
-- Version: `versionCode 15`, `versionName 1.7.6`.
+- Version v1.7.6: `versionCode 15`, `versionName 1.7.6`.
+- Version v1.7.7: `versionCode 16`, `versionName 1.7.7` (adds the opt-in
+  experimental 3.3.1 KDP provider above; default provider unchanged).
 
 ## Backups and rollback
 
@@ -145,3 +206,5 @@ openssl dgst -sha256 -verify cert.pub -signature index.json.sig index.json
 | fork `payload_signing.pem` | `56176e21eb4639069bde0ad2344230a2a977584ea9d0fb5de13bbe5e39b3f2bb` |
 | `upstream-pre-upgrade.bundle` | `45d129dbf087ca5b9cece61f3adf3c8c47b4d84c9e4d73fe7785f0af8eaf2033` |
 | fork release APK `Time-My-Galaxy-1.7.6-debug.apk` | recorded in the release's `SHA256SUMS.txt` |
+| `KernelSU_v3.3.1_32680-release.apk` (experimental v3.3.1 manager pin) | `b4a059ace71de2fa65cc7f12b1c58d55fc23ab25e057ee4230ce779742abe450` |
+| `payloads/ksud-331-6.1.162-android14-11` (experimental Samsung KDP helper) | `f1c316357648e4439e3323c62aa6795c30297075fa5bc25115ab21dfb1a3ba3e` |

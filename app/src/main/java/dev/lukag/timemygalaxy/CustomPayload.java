@@ -51,7 +51,8 @@ final class CustomPayload {
     private static final long MAX_TOTAL_BYTES = 128L * 1024 * 1024;
 
     private static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
-            "wr_timerfd", "wr_exec", "ksud", "ksud-next", "profile.json", FLAVOR));
+            "wr_timerfd", "wr_exec", "ksud", "ksud-next", "ksud-331", "profile.json",
+            FLAVOR));
 
     private CustomPayload() {
     }
@@ -278,10 +279,12 @@ final class CustomPayload {
     private static Provider provider(File dir, JSONObject flavor) throws IOException {
         boolean legacy = new File(dir, Provider.LEGACY.payloadFile).isFile();
         boolean next = new File(dir, Provider.NEXT.payloadFile).isFile();
+        boolean ksu331 = new File(dir, Provider.KSU331.payloadFile).isFile();
         String named = flavor == null ? "" : flavor.optString("flavor", "");
 
         if (!named.isEmpty()) {
-            if (!Provider.LEGACY_ID.equals(named) && !Provider.NEXT_ID.equals(named)) {
+            if (!Provider.LEGACY_ID.equals(named) && !Provider.NEXT_ID.equals(named)
+                    && !Provider.KSU331_ID.equals(named)) {
                 throw new IOException("unknown flavor " + named);
             }
             Provider provider = Provider.of(named);
@@ -290,8 +293,12 @@ final class CustomPayload {
             }
             return provider;
         }
-        if (legacy && next) {
-            throw new IOException("archive has both ksud and ksud-next; add flavor to " + FLAVOR);
+        int present = (legacy ? 1 : 0) + (next ? 1 : 0) + (ksu331 ? 1 : 0);
+        if (present > 1) {
+            throw new IOException("archive has multiple ksud flavours; add flavor to " + FLAVOR);
+        }
+        if (ksu331) {
+            return Provider.KSU331;
         }
         if (next) {
             return Provider.NEXT;
@@ -299,7 +306,7 @@ final class CustomPayload {
         if (legacy) {
             return Provider.LEGACY;
         }
-        throw new IOException("archive has no ksud or ksud-next");
+        throw new IOException("archive has no ksud, ksud-next or ksud-331");
     }
 
     private static byte[] read(File file) throws Exception {

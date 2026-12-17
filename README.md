@@ -5,9 +5,10 @@ Payloads are keyed by the Samsung PDA string from
 `ro.build.version.incremental`.
 
 The exploit runs as the Android shell user (uid 2000) and loads the selected
-provider, Samsung-patched KernelSU 3.2.5 (`me.weishu.kernelsu`, UAPI 5) or
-KernelSU-Next 3.4.2 (`com.rifsxd.ksunext`). It never runs inside the app
-sandbox. The shell comes
+provider, Samsung-patched KernelSU 3.2.5 (`me.weishu.kernelsu`, UAPI 2),
+KernelSU-Next 3.4.2 (`com.rifsxd.ksunext`), or the opt-in experimental
+Samsung KDP KernelSU 3.3.1 (`me.weishu.kernelsu`, UAPI 5). It never runs inside
+the app sandbox. The shell comes
 from the app's own adb port when that is set up, and from Shizuku otherwise, so
 only the first run on a device needs Shizuku.
 
@@ -23,8 +24,11 @@ has three pages: Exploit, Tools, and History.
 - `payloads/ksud-<release>` Samsung-patched KernelSU helper per kernel release
   (embeds a single target LKM; the 6.1 helpers accept `--ephemeral` for DEFEX)
 - `payloads/ksud-next-<release>` KernelSU-Next 3.4.2 helper per kernel release
+- `payloads/ksud-331-<release>` experimental Samsung KDP KernelSU 3.3.1 helper
+  (currently only `6.1.162-android14-11`)
 - `exploit/` payload sources and build script
-- `tools/` firmware porting and packing scripts
+- `tools/` firmware porting and packing scripts, including `tools/ksu-331/` for
+  the experimental 3.3.1 source patches and build provenance
 
 ## Build
 
@@ -74,8 +78,9 @@ Supported builds:
 Each build has a porter-generated `payloads/<BUILD>/profile.json`, and its
 kernel release needs a `payloads/ksud-<release>` helper. A
 `payloads/ksud-next-<release>` helper adds the KernelSU-Next provider to the
-same release. The packer keys both helpers by kernel release, so one file
-covers every build with the same kernel. The legacy helper is a Samsung-patched
+same release. A `payloads/ksud-331-<release>` helper adds the experimental
+KernelSU 3.3.1 KDP provider to that release. The packer keys all helpers by
+kernel release, so one file covers every build with the same kernel. The legacy helper is a Samsung-patched
 KernelSU build that embeds the LKM for its target release and keeps live text
 patching disabled on Exynos EL2. It stays on the v3.2.5 base because upstream
 v3.3.2 ships a stock LKM without Samsung KDP/RKP/DEFEX handling, which hard-locks
@@ -126,14 +131,26 @@ again before each attempt. It needs root, changes only that byte, and is an
 undocumented Samsung interface: it may not work everywhere and does not unlock
 the bootloader.
 
-**KernelSU-Next** on Tools selects the provider: it decides which `ksud` is
-staged, the late-load arguments, and which manager is pinned. It is offered only
-when the bundle carries `ksud-next`.
+**KernelSU-Next** and **KernelSU 3.3.1 KDP (experimental)** on Tools select
+the provider: the choice decides which `ksud` is staged, the late-load
+arguments, and which manager is pinned. Each switch is offered only when the
+bundle carries `ksud-next` or `ksud-331`. Switching back to the default
+v3.2.5 provider is always available and restores the v3.2.5 manager on the
+next run.
+
+The 3.3.1 KDP option is opt-in and unverified on SM-A376B hardware. It pins
+the official KernelSU v3.3.1 manager (versionCode 32680) and loads a
+self-built v3.3.1 LKM with Samsung KDP/RKP/DEFEX handling and live text
+patching disabled, built by `.github/workflows/ksu-331.yml` from the patches
+in `tools/ksu-331/`. A failed load can freeze or panic the phone; keep
+Power + Volume Down (~10 s) ready. The default v3.2.5 provider is untouched
+unless you choose 3.3.1.
 
 **Load custom zip** runs a bundle you supply, once. It holds `wr_timerfd`,
-`wr_exec`, one of `ksud` / `ksud-next`, optionally `profile.json` and `tmg.json`
-(`{"build": "...", "flavor": "kernelsu" | "kernelsu-next"}`), is checked for
-structure and hashes, and is deleted after the run.
+`wr_exec`, one of `ksud` / `ksud-next` / `ksud-331`, optionally `profile.json`
+and `tmg.json` (`{"build": "...", "flavor": "kernelsu" | "kernelsu-next" |
+"kernelsu-331"}`), is checked for structure and hashes, and is deleted after
+the run.
 
 **Supported builds** lists the signed index, marks verified, untested and
 current builds, and falls back to the running build offline; tap a row to copy
@@ -233,12 +250,13 @@ own and can recover with a hard reboot (Power + Volume Down, about 10 s).
 
 This fork points payload downloads, update checks and build metadata at
 `itselinachan/time-my-galaxy` and signs its `payloads` release with a fork-owned
-RSA certificate. The legacy KernelSU provider remains the Samsung-patched
-v3.2.5 build: a test upgrade to upstream tiann/KernelSU v3.3.2 hard-froze the
-device during late-load because the stock v3.3.2 LKM lacks Samsung
-KDP/RKP/DEFEX and no-patch-text support. That attempt is preserved on the
-`attempt/ksu-v3.3.2` branch; provenance, verification and rollback details are
-in [KERNELSU_UPGRADE.md](KERNELSU_UPGRADE.md).
+RSA certificate. The default legacy KernelSU provider remains the
+Samsung-patched v3.2.5 build: a test upgrade to upstream tiann/KernelSU v3.3.2
+hard-froze the device during late-load because the stock v3.3.2 LKM lacks
+Samsung KDP/RKP/DEFEX and no-patch-text support. That attempt is preserved on
+the `attempt/ksu-v3.3.2` branch. An experimental, opt-in v3.3.1 KDP provider is
+now available for `6.1.162-android14-11` payloads; provenance, verification and
+rollback details are in [KERNELSU_UPGRADE.md](KERNELSU_UPGRADE.md).
 
 ## License
 

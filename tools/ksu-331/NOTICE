@@ -1,0 +1,37 @@
+KernelSU v3.3.1 Samsung KDP/RKP/DEFEX experimental build
+=======================================================
+
+Upstream KernelSU:
+
+  Project:  https://github.com/tiann/KernelSU
+  Version:  v3.3.1
+  Commit:   0c0fdb960178fa12d80d6cbcfdcb6ad8be6a865d
+  License:  GNU General Public License v3.0 (see LICENSE in this directory)
+
+Samsung KDP/RKP/DEFEX and no-patch-text patches:
+
+  Project:  https://github.com/NanoTurtle1145/root-my-s24
+  Path:     tools/ksu-kdp/patches/0001-samsung-kdp.patch
+  Commit:   a4bb230b8c9ca8a8b3b9061e324924e6de5bfe99
+  License:  GNU General Public License v3.0
+  SHA-256:  ceb2b18445717fd6a8885a087e26c23e61d6e2e90fb7ccb1876848f6b6458980
+
+  The RootMyS24 patch credits Reallyliked21/dzj3-ksu-331-kdp and BakaSU's
+  Samsung port (MIT). See the upstream project notices for details.
+
+Module-effective soft reboot patch:
+
+  Project:  https://github.com/NanoTurtle1145/root-my-s24
+  Path:     tools/ksu-kdp/patches/0002-soft-reboot-module-effective.patch
+  Commit:   a4bb230b8c9ca8a8b3b9061e324924e6de5bfe99
+  License:  GNU General Public License v3.0
+  SHA-256:  5bb33c55c0ba062db7d27492cbdc8a59ba2770ca22a8df27d3114a0b6d3619a9
+
+The build workflow is .github/workflows/ksu-331.yml. It builds the LKM with
+DDK ghcr.io/ylarod/ddk-min:android14-6.1-20260313 and CONFIG_KSU=m,
+CONFIG_KSU_SAMSUNG_KDP=y, CONFIG_KSU_SAMSUNG_RKP=y, CONFIG_KSU_SAMSUNG_DEFEX=y,
+CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y, then embeds the stripped LKM into ksud and
+stores the resulting binary in payloads/ksud-331-6.1.162-android14-11.
+
+This provider is experimental and opt-in. It has not been verified on SM-A376B
+hardware yet.

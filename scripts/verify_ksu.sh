@@ -2,13 +2,16 @@
 # Verify the KernelSU components bundled by this fork before any build or
 # payload pack runs.
 #
-# The legacy helpers are the original Samsung-patched builds (not upstream
-# tiann v3.3.2: the stock v3.3.2 LKM hard-locks Samsung devices on late-load).
+# The legacy helpers are the original Samsung-patched v3.2.5 builds (not
+# upstream tiann v3.3.2: the stock v3.3.2 LKM hard-locks Samsung devices on
+# late-load). The opt-in ksud-331-* helper is a self-built v3.3.1 Samsung
+# KDP/RKP/DEFEX/no-patch-text build; see tools/ksu-331/README.md.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 NEXT_KSUD_SHA256="679504dd4e104dc1a296ed4ec795b5a5f3e808c2bd345a7ecfa201b40f1dca1d"
+KSU331_KSUD_SHA256="f1c316357648e4439e3323c62aa6795c30297075fa5bc25115ab21dfb1a3ba3e"
 MANAGER_SHA256="1417081413bf7ab1de8e440ecbcb62685037c8f28f048f0f8b79e305b31ab916"
 MANAGER_BYTES="9083665"
 
@@ -24,7 +27,7 @@ declare -A LEGACY=(
 )
 
 mapfile -t found < <(find payloads -maxdepth 1 -type f -name 'ksud-*' \
-    ! -name 'ksud-next-*' | sort)
+    ! -name 'ksud-next-*' ! -name 'ksud-331-*' | sort)
 if [ "${#found[@]}" -ne "${#LEGACY[@]}" ]; then
     echo "expected ${#LEGACY[@]} legacy ksud helpers, found ${#found[@]}" >&2
     exit 1
@@ -56,6 +59,23 @@ for helper in "${next_helpers[@]}"; do
     grep -aq '3\.4\.2 (uapi: 5)' "$helper"
 done
 
+# Experimental v3.3.1 Samsung KDP helper. It embeds our KDP/RKP/DEFEX LKM,
+# uses official v3.3.1 UAPI 5 and rejects the legacy --ephemeral flag.
+mapfile -t ksu331_helpers < <(find payloads -maxdepth 1 -type f -name 'ksud-331-*' | sort)
+if [ "${#ksu331_helpers[@]}" -eq 0 ]; then
+    echo "no payloads/ksud-331-* helpers found" >&2
+    exit 1
+fi
+for helper in "${ksu331_helpers[@]}"; do
+    printf '%s  %s\n' "$KSU331_KSUD_SHA256" "$helper" | sha256sum -c -
+    grep -aq '3\.3\.1 (uapi: 5)' "$helper"
+    grep -aq 'allow-shell' "$helper"
+    if grep -aq 'ephemeral' "$helper"; then
+        echo "$helper unexpectedly contains --ephemeral" >&2
+        exit 1
+    fi
+done
+
 provider="app/src/main/java/dev/lukag/timemygalaxy/Provider.java"
 grep -q '32525L, "v3.2.5", "3.2.5"' "$provider"
 grep -q '"--ephemeral --allow-shell"' "$provider"
@@ -63,6 +83,10 @@ grep -q '"KernelSU_v3.2.5_32525-release.apk"' "$provider"
 grep -q '"1417081413bf7ab1de8e440ecbcb62685037c8f28f048f0f8b79e305b31ab916"' "$provider"
 grep -q '9_083_665L' "$provider"
 grep -q 'https://github.com/tiann/KernelSU/releases/download/v3.2.5/' "$provider"
+grep -q '32680L, "v3.3.1", "3.3.1"' "$provider"
+grep -q '"ksud-331"' "$provider"
+grep -q '"b4a059ace71de2fa65cc7f12b1c58d55fc23ab25e057ee4230ce779742abe450"' "$provider"
+grep -q '13_637_206L' "$provider"
 if grep -Eq '32767|v3\.3\.2|KernelSU_v3\.3\.2' "$provider" \
     app/src/main/res/layout/page_tools.xml; then
     echo "stale KernelSU v3.3.2 reference remains" >&2
@@ -72,6 +96,7 @@ fi
 # Legacy late-load keeps --ephemeral for Samsung DEFEX; Next does not take it.
 grep -qF 'LARGS=\"--ephemeral --allow-shell\"' exploit/src/wroot_stage.c
 grep -qF 'LARGS=\"--allow-shell\"' exploit/src/wroot_stage.c
+grep -qF 'kernelsu-331) PKG=' exploit/src/wroot_stage.c
 grep -qF 'late-load --ephemeral --allow-shell' exploit/src/wr_timerfd.c
 
 # The fork's certificate signs the payload channel and must be X.509 RSA.
@@ -89,4 +114,4 @@ grep -q 'https://api.github.com/repos/itselinachan/time-my-galaxy/releases/lates
     app/src/main/java/dev/lukag/timemygalaxy/UpdateCheck.java
 grep -q 'https://github.com/itselinachan/time-my-galaxy' app/build.gradle
 
-echo "KernelSU component verification passed (${#found[@]} legacy helpers, ${#next_helpers[@]} next helpers)"
+echo "KernelSU component verification passed (${#found[@]} legacy helpers, ${#next_helpers[@]} next helpers, ${#ksu331_helpers[@]} 3.3.1 KDP helpers)"

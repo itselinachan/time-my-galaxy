@@ -13,6 +13,7 @@ final class Provider {
     static final String LEGACY_ID = "kernelsu";
     static final String NEXT_ID = "kernelsu-next";
     static final String SAMSUNG_ID = "kernelsu-samsung";
+    static final String KSU331_ID = "kernelsu-331";
 
     final String id;
     final String label;
@@ -64,6 +65,20 @@ final class Provider {
             16_682_167L);
 
     /**
+     * Experimental Samsung-safe v3.3.1 build. Same manager package as stock
+     * KernelSU, but the helper embeds our KDP/RKP/DEFEX/no-patch-text LKM
+     * and uses the official v3.3.1 APK (versionCode 32680, UAPI 5).
+     */
+    static final Provider KSU331 = new Provider(
+            KSU331_ID, "KernelSU 3.3.1 KDP (experimental)", "me.weishu.kernelsu",
+            32680L, "v3.3.1", "3.3.1", "ksud-331", "--allow-shell",
+            "KernelSU_v3.3.1_32680-release.apk",
+            "https://github.com/tiann/KernelSU/releases/download/v3.3.1/"
+                    + "KernelSU_v3.3.1_32680-release.apk",
+            "b4a059ace71de2fa65cc7f12b1c58d55fc23ab25e057ee4230ce779742abe450",
+            13_637_206L);
+
+    /**
      * diabl0w's Samsung fork. Same package id as stock KernelSU, so the two
      * replace each other; it is the manager DirtyFrag requires on Samsung
      * because it is the one that ships a libksud.so for these kernels.
@@ -83,6 +98,9 @@ final class Provider {
         }
         if (SAMSUNG_ID.equals(id)) {
             return SAMSUNG;
+        }
+        if (KSU331_ID.equals(id)) {
+            return KSU331;
         }
         return LEGACY;
     }
@@ -104,5 +122,9 @@ final class Provider {
 
     boolean isSamsung() {
         return SAMSUNG_ID.equals(id);
+    }
+
+    boolean isKsu331() {
+        return KSU331_ID.equals(id);
     }
 }

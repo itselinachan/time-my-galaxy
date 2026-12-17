@@ -121,6 +121,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private TextView commandOutput;
     private MaterialSwitch darkSwitch;
     private MaterialSwitch providerSwitch;
+    private MaterialSwitch provider331Switch;
     private MaterialSwitch modulesSwitch;
     private MaterialSwitch autoSoftRebootSwitch;
     private MaterialSwitch forceDirtyFragSwitch;
@@ -411,6 +412,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         checkButton = view.findViewById(R.id.checkButton);
         darkSwitch = view.findViewById(R.id.darkSwitch);
         providerSwitch = view.findViewById(R.id.providerSwitch);
+        provider331Switch = view.findViewById(R.id.provider331Switch);
         modulesSwitch = view.findViewById(R.id.modulesSwitch);
         autoSoftRebootSwitch = view.findViewById(R.id.autoSoftRebootSwitch);
         autoRootSwitch = view.findViewById(R.id.autoRootSwitch);
@@ -476,32 +478,67 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             recreate();
         });
 
-        providerSwitch.setChecked(Provider.selected(this) == Provider.NEXT);
+        syncProviderSwitches(activeProvider());
         providerSwitch.setOnCheckedChangeListener((button, checked) -> {
             if (providerSync) {
                 return;
             }
-            Provider wanted = checked ? Provider.NEXT : Provider.LEGACY;
-            Targets.Target current = target;
-            if (checked && (current == null
-                    || !current.providers.contains(Provider.NEXT_ID))) {
-                providerSync = true;
-                providerSwitch.setChecked(false);
-                providerSync = false;
-                new MaterialAlertDialogBuilder(this)
-                        .setTitle("KernelSU-Next not in this payload")
-                        .setMessage("The loaded payload does not carry ksud-next. "
-                                + "Refresh the payload (tap the build chip) or update "
-                                + "the app first.")
-                        .setPositiveButton("OK", null)
-                        .show();
+            if (checked) {
+                Targets.Target current = target;
+                if (current == null || !current.providers.contains(Provider.NEXT_ID)) {
+                    syncProviderSwitches(activeProvider());
+                    showProviderMissing("KernelSU-Next not in this payload",
+                            "The loaded payload does not carry ksud-next. "
+                                    + "Refresh the payload (tap the build chip) or update "
+                                    + "the app first.");
+                    return;
+                }
+                chooseProvider(Provider.NEXT);
+            } else if (Provider.selected(this) == Provider.NEXT) {
+                chooseProvider(Provider.LEGACY);
+            } else {
+                syncProviderSwitches(activeProvider());
+            }
+        });
+
+        provider331Switch.setOnCheckedChangeListener((button, checked) -> {
+            if (providerSync) {
                 return;
             }
-            Provider.select(this, wanted);
-            appendLog("[i] provider: " + wanted.label + " (" + wanted.versionName + ")\n");
-            refreshManagerStatus();
-            refreshStatus();
-            checkStaged();
+            if (checked) {
+                Targets.Target current = target;
+                if (current == null || !current.providers.contains(Provider.KSU331_ID)) {
+                    syncProviderSwitches(activeProvider());
+                    showProviderMissing("KernelSU 3.3.1 not in this payload",
+                            "The loaded payload does not carry ksud-331. "
+                                    + "Refresh the payload (tap the build chip) or update "
+                                    + "the app first. This experimental Samsung KDP build "
+                                    + "is currently limited to kernel 6.1.162-android14-11 "
+                                    + "payloads.");
+                    return;
+                }
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle("Use experimental KernelSU 3.3.1 KDP?")
+                        .setMessage("This pins the official KernelSU v3.3.1 manager "
+                                + "(32680) and loads a self-built v3.3.1 Samsung "
+                                + "KDP/RKP/DEFEX module with live text patching disabled.\n\n"
+                                + "It has not been verified on this device yet. A failed "
+                                + "load can freeze or panic the phone; keep Power + Volume "
+                                + "Down (~10 s) ready for a hard reboot.\n\n"
+                                + "The default v3.2.5 provider stays untouched unless you "
+                                + "choose this one.")
+                        .setNegativeButton("Cancel", (dialog, which) ->
+                                syncProviderSwitches(activeProvider()))
+                        .setPositiveButton("Use 3.3.1 KDP", (dialog, which) ->
+                                chooseProvider(Provider.KSU331))
+                        .setOnCancelListener(dialog ->
+                                syncProviderSwitches(activeProvider()))
+                        .show();
+            } else if (Provider.selected(this) == Provider.KSU331) {
+                chooseProvider(Provider.LEGACY);
+            } else {
+                syncProviderSwitches(activeProvider());
+            }
         });
 
         aboutText.setText("Time My Galaxy " + BuildConfig.VERSION_NAME
@@ -513,6 +550,37 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (pager != null && pager.getCurrentItem() == 1) {
             refreshDownloadMode();
         }
+    }
+
+    private void chooseProvider(Provider wanted) {
+        Provider.select(this, wanted);
+        syncProviderSwitches(wanted);
+        appendLog("[i] provider: " + wanted.label + " (" + wanted.versionName + ")\n");
+        refreshManagerStatus();
+        refreshStatus();
+        checkStaged();
+    }
+
+    private void syncProviderSwitches(Provider selected) {
+        if (providerSwitch == null && provider331Switch == null) {
+            return;
+        }
+        providerSync = true;
+        if (providerSwitch != null) {
+            providerSwitch.setChecked(selected == Provider.NEXT);
+        }
+        if (provider331Switch != null) {
+            provider331Switch.setChecked(selected == Provider.KSU331);
+        }
+        providerSync = false;
+    }
+
+    private void showProviderMissing(String title, String message) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("OK", null)
+                .show();
     }
 
     private void bindHistoryPage(View view) {
@@ -575,6 +643,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
         if (providerSwitch != null) {
             providerSwitch.setEnabled(!busy.get());
+        }
+        if (provider331Switch != null) {
+            provider331Switch.setEnabled(!busy.get());
         }
         if (gateCard != null) {
             // The plant is marked at launch, so keep the warning hidden until
@@ -930,6 +1001,15 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
         // A custom bundle stays in front of a background refresh.
         target = customTarget != null ? customTarget : downloadedTarget;
+        if (customTarget == null && target != null) {
+            Provider selected = Provider.selected(this);
+            if (!target.providers.contains(selected.id)) {
+                Provider.select(this, Provider.LEGACY);
+                syncProviderSwitches(Provider.LEGACY);
+                appendLog("[i] provider " + selected.label
+                        + " is not in this payload; using KernelSU v3.2.5\n");
+            }
+        }
         gateResult = DeviceGate.check(target);
         refreshStatus();
         refreshDeviceInfo();
@@ -953,7 +1033,15 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
 
     private Provider activeProvider() {
         Provider custom = customProvider;
-        return custom != null ? custom : Provider.selected(this);
+        if (custom != null) {
+            return custom;
+        }
+        Provider selected = Provider.selected(this);
+        Targets.Target current = target;
+        if (current != null && !current.providers.contains(selected.id)) {
+            return Provider.LEGACY;
+        }
+        return selected;
     }
 
     private void pickCustomZip() {
@@ -995,11 +1083,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                     customProvider = loaded.provider;
                     target = loaded.target;
                     Provider.select(this, loaded.provider);
-                    if (providerSwitch != null) {
-                        providerSync = true;
-                        providerSwitch.setChecked(loaded.provider == Provider.NEXT);
-                        providerSync = false;
-                    }
+                    syncProviderSwitches(loaded.provider);
                     gateResult = DeviceGate.check(target);
                     appendLog("[+] custom: " + CustomPayload.describe(loaded) + "\n");
                     refreshStatus();
@@ -1029,6 +1113,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 customTarget = loaded.target;
                 customProvider = loaded.provider;
                 target = loaded.target;
+                Provider.select(this, loaded.provider);
+                syncProviderSwitches(loaded.provider);
                 appendLog("[i] custom: restored " + loaded.target.build + " ("
                         + loaded.provider.versionName + ")\n");
                 refreshStatus();
