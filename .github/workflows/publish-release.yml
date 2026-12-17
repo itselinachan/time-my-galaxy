@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v1.7.5-ksu3.3.2)"
+        description: "Release tag (e.g. v1.7.6)"
         required: true
-        default: "v1.7.5-ksu3.3.2"
+        default: "v1.7.6"
 
 permissions:
   contents: write
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify bundled KernelSU v3.3.2 components
+      - name: Verify bundled KernelSU components
         run: bash scripts/verify_ksu.sh
 
       - name: Set up JDK 17
@@ -50,21 +50,15 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/27.0.12077973"
           ./gradlew --no-daemon assembleDebug
 
-      - name: Verify upstream KernelSU v3.3.2 release assets
+      - name: Verify upstream KernelSU v3.2.5 manager pin
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 -o KernelSU_v3.3.2_32767-release.apk \
-            https://github.com/tiann/KernelSU/releases/download/v3.3.2/KernelSU_v3.3.2_32767-release.apk
-          curl -fsSL --retry 3 -o ksud-aarch64-linux-android \
-            https://github.com/tiann/KernelSU/releases/download/v3.3.2/ksud-aarch64-linux-android
+          curl -fsSL --retry 3 -o KernelSU_v3.2.5_32525-release.apk \
+            https://github.com/tiann/KernelSU/releases/download/v3.2.5/KernelSU_v3.2.5_32525-release.apk
           printf '%s  %s\n' \
-            '6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790' \
-            'KernelSU_v3.3.2_32767-release.apk' | sha256sum -c -
-          printf '%s  %s\n' \
-            '6f8bea8ebd31517fa78b0f49855d2eec1505d4bc9891fc1e565d760a3d12833c' \
-            'ksud-aarch64-linux-android' | sha256sum -c -
-          test "$(stat -c %s KernelSU_v3.3.2_32767-release.apk)" = 14877611
-          cmp -s ksud-aarch64-linux-android payloads/ksud-6.1.162-android14-11
+            '1417081413bf7ab1de8e440ecbcb62685037c8f28f048f0f8b79e305b31ab916' \
+            'KernelSU_v3.2.5_32525-release.apk' | sha256sum -c -
+          test "$(stat -c %s KernelSU_v3.2.5_32525-release.apk)" = 9083665
 
       - name: Stage release assets and manifest
         run: |
@@ -86,18 +80,18 @@ jobs:
         with:
           tag_name: ${{ inputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: "Time-My-Galaxy ${{ inputs.tag }} — KernelSU v3.3.2"
+          name: "Time-My-Galaxy ${{ inputs.tag }}"
           body: |
-            Time-My-Galaxy debug build with its KernelSU provider upgraded to upstream tiann/KernelSU v3.3.2 (UAPI 7).
+            Time-My-Galaxy debug build. The legacy KernelSU provider is restored to the original Samsung-patched v3.2.5 helpers after upstream tiann/KernelSU v3.3.2's stock LKM hard-froze Samsung devices during late-load (no KDP/RKP/DEFEX or no-patch-text handling).
 
-            - `${{ env.ASSET }}` — debug-signed app (versionName 1.7.5-ksu3.3.2, versionCode 14). Payload bundles are fetched from this fork's signed `payloads` release and signed with the fork's rotated payload certificate.
+            - `${{ env.ASSET }}` — debug-signed app (versionName 1.7.6, versionCode 15). Payload bundles are fetched from this fork's signed `payloads` release and signed with the fork's rotated payload certificate.
             - `SHA256SUMS.txt` — SHA-256 for the APK.
 
-            Upstream KernelSU v3.3.2 manager APK (not attached here so the in-app updater only sees this app's APK): `https://github.com/tiann/KernelSU/releases/download/v3.3.2/KernelSU_v3.3.2_32767-release.apk` — sha256 `6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790` (`me.weishu.kernelsu`, versionCode 32767).
+            KernelSU manager pin: v3.2.5 (`me.weishu.kernelsu`, versionCode 32525), `KernelSU_v3.2.5_32525-release.apk` — sha256 `1417081413bf7ab1de8e440ecbcb62685037c8f28f048f0f8b79e305b31ab916` (9,083,665 B).
 
-            Changes: all `payloads/ksud-*` legacy helpers replaced with verified upstream `ksud-aarch64-linux-android` (`3.3.2 (uapi: 7)`, embedded KMIs android12-5.10 through android17-6.18, sha256 `6f8bea8ebd31517fa78b0f49855d2eec1505d4bc9891fc1e565d760a3d12833c`); removed the dropped `--ephemeral` late-load flag; manager pin updated to v3.3.2; fork URLs and payload signing cert updated. KernelSU-Next 3.4.2 and the DirtyFrag/Samsung fallback remain unchanged.
+            Changes: fork URLs (`itselinachan/time-my-galaxy`) and payload signing cert retained; legacy `payloads/ksud-*` restored to the Samsung-patched v3.2.5 builds with `--ephemeral`; KernelSU-Next 3.4.2 and the DirtyFrag/Samsung fallback unchanged. The v3.3.2 upgrade attempt is preserved on branch `attempt/ksu-v3.3.2` and is not safe to run on Samsung devices.
 
-            Warnings: debug keystore; upstream generic LKM does not carry Samsung no-patch-text/KDP deltas, so on-device smoke testing is still required. Root is per-boot. A failed plant can panic the device; keep a hard-reboot path.
+            Warnings: debug keystore; root is per-boot; a failed plant can freeze or panic the device — keep a hard-reboot path (Power + Volume Down ~10 s).
           files: |
             release/${{ env.ASSET }}
             release/SHA256SUMS.txt

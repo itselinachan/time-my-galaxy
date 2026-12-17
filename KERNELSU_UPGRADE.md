@@ -1,110 +1,101 @@
-# KernelSU v3.3.2 upgrade (fork `itselinachan/time-my-galaxy`)
+# KernelSU component upgrade attempt and rollback
 
-Upstream source: `https://github.com/tiann/KernelSU`, tag `v3.3.2`
-(tag commit `fdd2012b811825045f757d6dc502707558f140f7`, tagged 2026-12-12).
-Fork base: `MocLG/Time-My-Galaxy` `main` at
+Fork: `itselinachan/time-my-galaxy`, base `MocLG/Time-My-Galaxy` `main` at
 `2683b96cf889e2b2d6e6d974ede16a830cd99d89`.
 
-## Provenance and verified assets
+## Outcome
 
-Downloaded from the GitHub release `v3.3.2` and checked against both the local
-SHA-256 and the release API `digest`:
+Upstream tiann/KernelSU **v3.3.2 is not safe on these Samsung devices** and is
+not shipped in the current release. Running the v3.3.2 legacy provider from the
+initial fork build (`deb806470`, preserved on branch `attempt/ksu-v3.3.2`)
+hard-locks the whole phone when **Root / Start exploit** is tapped.
+
+Cause: the fork's original legacy helpers were Samsung-patched KernelSU builds
+(6.1 helpers are v3.2.5 with a custom `--ephemeral` flag that skips
+`/data/adb` staging under DEFEX and carries Samsung KDP/RKP/DEFEX and Exynos
+no-patch-text handling). Upstream v3.3.2 ships one stock LKM per KMI with none
+of that handling, and its `late-load` unconditionally runs `utils::install()`
+(no `--ephemeral`). The stock module's live text patching is rejected by
+Samsung EL2/KDP and the device freezes. See the Samsung port notes in
+`newazbenalam/Root-My-Galaxy-Payloads` (`kernelsu/README.md`) and
+`KernelSU-Next/KernelSU-Next` commit `b8dafae` ("feat: add Samsung
+KDP/RKP/DEFEX late-load compatibility").
+
+Current fork release **v1.7.6** restores the legacy provider and all
+`payloads/ksud-*` helpers to the original Samsung-patched v3.2.5 builds
+(`tiann/KernelSU` manager v3.2.5 pin, `me.weishu.kernelsu`, versionCode 32525,
+UAPI 5). KernelSU-Next 3.4.2 (`com.rifsxd.ksunext`) and the DirtyFrag/Samsung
+fallback are unchanged. The v3.3.2 upgrade remains blocked until the Samsung
+KDP/RKP/DEFEX/no-patch-text patch is ported to v3.3.2 and rebuilt for each
+target kernel release.
+
+## v3.3.2 assets examined (attempt branch, not shipped)
+
+Source: `https://github.com/tiann/KernelSU`, tag `v3.3.2`, tag commit
+`fdd2012b811825045f757d6dc502707558f140f7` (2026-12-12).
 
 | Asset | Bytes | SHA-256 |
 | --- | ---: | --- |
-| `KernelSU_v3.3.2_32767-release.apk` (manager, `me.weishu.kernelsu`, versionCode 32767) | 14877611 | `6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790` |
+| `KernelSU_v3.3.2_32767-release.apk` (manager, versionCode 32767) | 14877611 | `6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790` |
 | `ksud-aarch64-linux-android` (`3.3.2 (uapi: 7)`) | 6976520 | `6f8bea8ebd31517fa78b0f49855d2eec1505d4bc9891fc1e565d760a3d12833c` |
-| `lkm-aarch64-android14-6.1_kernelsu.ko` (reference LKM, not committed) | 484200 | `47bca54a1312e160545e526aad6a76fe0f8e6748cc155cbdcae0344a22d4c10d` |
+| `lkm-aarch64-android14-6.1_kernelsu.ko` (reference LKM) | 484200 | `47bca54a1312e160545e526aad6a76fe0f8e6748cc155cbdcae0344a22d4c10d` |
 
-The release `ksud` embeds its LKM assets for KMI `android12-5.10`,
-`android13-5.10`, `android13-5.15`, `android14-5.15`, `android14-6.1`,
-`android15-6.6`, `android16-6.12` and `android17-6.18`; `late-load` selects
-the KMI at runtime (`assets::get_asset_data("<kmi>_kernelsu.ko")`).
+The release `ksud` embeds stock LKMs for KMIs `android12-5.10` through
+`android17-6.18`; `uapi/supercall.h` defines `KERNEL_SU_UAPI_VERSION = 7`.
+The source-level security fixes verified during the attempt (timing
+side-channel PR `#3938` closed 2026-10-29; `96770dfb8` execveat
+`selinux_setup`; `0f58f12c2`, `e9ef3540a`, `2a8722f45`, `4fa3fc726`,
+`5984b158f`, `9041b5402`; CVE-2026-43499 is mainline `rtmutex`
+`remove_waiter()` and out of scope) are real, but unusable here without the
+Samsung LKM port.
 
-UAPI check: `uapi/supercall.h` in tag `v3.3.2` defines
-`KERNEL_SU_UAPI_VERSION = 7`; the `ksud` binary reports `3.3.2 (uapi: 7)` and
-the manager APK is the matching `v3.3.2` build (versionCode 32767). Kernel
-module, `ksud` and manager therefore share UAPI 7. KernelSU-Next 3.4.2
-(`ksud-next-*`, UAPI 5) is a separate provider and was left unchanged.
+## Restored legacy pins (shipped in v1.7.6)
 
-## Source-change summary
+Manager pin (`Provider.LEGACY`):
 
-- `payloads/ksud-<release>` (8 files: 5.15.197, 6.1.128, 6.1.138, 6.1.145,
-  6.1.157, 6.1.162 x2, 6.6.127): replaced the fork's per-release legacy
-  binaries (old `3.2.5` plus custom 6.1.x builds; old hashes recorded in the
-  rollback manifest) with the verified upstream `ksud-aarch64-linux-android`
-  above. Layout is preserved; the packer still keys by kernel release.
-- `payloads/ksud-next-*`: untouched (KernelSU-Next 3.4.2, sha256
-  `679504dd4e104dc1a296ed4ec795b5a5f3e808c2bd345a7ecfa201b40f1dca1d`).
-- `app/src/main/java/dev/lukag/timemygalaxy/Provider.java`: `LEGACY`
-  provider updated from `32525 / v3.2.5 / 9_083_665 B` to
-  `32767 / v3.3.2 / 14_877_611 B`, URL to the tiann `v3.3.2` release, hash to
-  `6ec8cf…5790`, package remains `me.weishu.kernelsu`; late-load args changed
-  from `--ephemeral --allow-shell` to `--allow-shell` because upstream v3.3.2
-  `ksud` has no `--ephemeral` flag (passing it makes clap exit before loading).
-- `exploit/src/wroot_stage.c`: both providers now pass `--allow-shell`;
-  daemon installation via `ksud debug su` is triggered on any returned
-  `late_rc=` (not only `late_rc=0`), because upstream v3.3.2 may fail its own
-  install step in the kernel context while the module is already loaded.
-- `exploit/src/wr_timerfd.c`: fallback late-load script also drops
-  `--ephemeral`.
-- Fork URLs: `PayloadChannel.BASE`, `UpdateCheck.API` and `BuildConfig.REPO_URL`
-  point to `itselinachan/time-my-galaxy`.
-- Payload signing: rotated to a new RSA-4096 self-signed X.509 certificate,
-  `CN=Time-My-Galaxy Fork Payload Signing, O=itselinachan`, PEM sha256
+- package `me.weishu.kernelsu`, versionCode `32525`, version `v3.2.5`
+- `KernelSU_v3.2.5_32525-release.apk`, 9,083,665 B, sha256
+  `1417081413bf7ab1de8e440ecbcb62685037c8f28f048f0f8b79e305b31ab916`
+- URL `https://github.com/tiann/KernelSU/releases/download/v3.2.5/KernelSU_v3.2.5_32525-release.apk`
+- late-load args `--ephemeral --allow-shell`
+
+Legacy helpers (`payloads/ksud-*`, Samsung-patched):
+
+| File | SHA-256 |
+| --- | --- |
+| `ksud-5.15.197-android13-8-34343818-abS911BXXUAGZIF` | `3487bde89b33043bd6aa09db68d21a6375aaa126e131fda53b6f6318327b0081` |
+| `ksud-6.1.128-android14-11-32532371-abX210XXSCEZEB` | `2678c3ec03e898a098678f8b4d254d8e10f19481c20e8d3896fd92630b7a37bb` |
+| `ksud-6.1.138-android14-11` | `5cd19258692d87743a92078b25b40974d07e30a4f7e7dbeb10777ae039db7c7c` |
+| `ksud-6.1.145-android14-11-abX236BXXS7BZI3` | `04823cfcb16a7dd1fecd311a89528903e2cc6eae186463eee3a2e92c27ababd9` |
+| `ksud-6.1.157-android14-11` | `cad53d0ddea50299afd169614cedb05f81ecad51d8278b0f37579495b34b7a8e` |
+| `ksud-6.1.162-android14-11` | `5cd19258692d87743a92078b25b40974d07e30a4f7e7dbeb10777ae039db7c7c` |
+| `ksud-6.1.162-android14-11-abX236BXXU7CZK7` | `5cd19258692d87743a92078b25b40974d07e30a4f7e7dbeb10777ae039db7c7c` |
+| `ksud-6.6.127-android15-8-abA566BXXSFDZK1-4k` | `df8f96264b23f3cb493ff5e765ae737ca654acdbb68c748a486062a6da640512` |
+
+KernelSU-Next 3.4.2 helpers (`payloads/ksud-next-*`, 7 files, unchanged):
+`679504dd4e104dc1a296ed4ec795b5a5f3e808c2bd345a7ecfa201b40f1dca1d`.
+
+Fork-only changes kept in v1.7.6:
+
+- `PayloadChannel.BASE`, `UpdateCheck.API`, `BuildConfig.REPO_URL` point to
+  `itselinachan/time-my-galaxy`.
+- Payload signing rotated to a fork RSA-4096 self-signed cert
+  `CN=Time-My-Galaxy Fork Payload Signing, O=itselinachan`; PEM sha256
   `56176e21eb4639069bde0ad2344230a2a977584ea9d0fb5de13bbe5e39b3f2bb`,
   fingerprint SHA-256
   `F3:EE:95:34:5E:A2:9E:C7:43:81:70:F3:F0:F6:B7:E3:DA:34:17:E9:53:26:0E:C7:A5:17:76:C2:BB:58:E6:CF`.
-  Private key is stored only as repository secret `PAYLOAD_SIGNING_KEY_B64`.
-  `.github/workflows/payloads.yml` checks the key matches the committed cert
-  before packing. Old MocLG-signed payload caches fail verification and are
-  re-fetched from this fork's `payloads` release.
-- Version: `versionCode 14`, `versionName 1.7.5-ksu3.3.2`.
-- Workflows: `scripts/verify_ksu.sh` + `.github/workflows/ci.yml` (hash/UAPI/
-  flag checks and debug build); `.github/workflows/publish-release.yml`
-  (builds and publishes debug APK + `SHA256SUMS.txt`); `payloads.yml` uses the
-  direct PEM secret.
-- DirtyFrag/Samsung fallback (`bootstrap.c`, `DfRoot.java`,
-  `Provider.SAMSUNG`, `dfroot*.ko`) remains on diabl0w's `samsung-v2.2`
-  manager and its `libksud.so`.
-
-## Security review against the device baseline
-
-Baseline carried into this review: ASKS v10.3 (20260911), ADP v3.6 (20260911),
-SMR Oct-2026 R1, SPL 2026-10-05, kernel `6.1.162-android14-11`.
-
-- Timing side-channel: PR #3938 "kernel: Mitigate selinux_hide timing
-  side-channel exposure" is closed upstream (2026-10-29) and included in
-  v3.3.2. No timing-side-channel regression is introduced in this fork; the
-  generic LKM is loaded by the existing late-load path.
-- `selinux_setup` exec: commit `96770dfb8` "Handle execveat selinux_setup exec
-  on Android 17 QPR3 (#3911)" is in v3.3.2. `kernel/hook/syscall_event_bridge.c`
-  handles `execveat` with non-empty path and `kernel/preinit/preinit.c` matches
-  `/system/bin/init selinux_setup`; `kernel/supercall/dispatch.c` correctly
-  marks preinit unavailable for late-load (no PID 1 `selinux_setup` observed).
-- Syscall dispatch / late-load fixes in v3.3.2: `0f58f12c2` (`ksys_unshare` to
-  `ksyscall`), `e9ef3540a` (6.19+ func change), `2a8722f45` (switch to init
-  mount namespace during late-load), `4fa3fc726` (disable ksud execve hook in
-  late-load), `5984b158f` (non-exported selinux symbols via kallsyms),
-  `9041b5402` (require AVC `LOAD_POLICY` for sepolicy patching). Arm64
-  dispatcher `ksu_syscall_dispatcher` validates `regs->syscallno` against its
-  slot before restoring registers.
-- CVE-2026-43499: mainline `rtmutex` `remove_waiter()` bug, not in KernelSU's
-  late-load/LKM code shipped here; out of scope for this component upgrade
-  (track it against the Samsung kernel's rtmutex backport).
-- Device risk: upstream `v3.3.2` LKM has no Samsung no-patch-text/KDP delta;
-  Exynos 2400/Samsung smoke test is still required. `ksud late-load` now runs
-  upstream's non-ephemeral install step, which may return nonzero on
-  DEFEX/SELinux devices after loading the module; the `late_rc=` fallback in
-  `wroot_stage.c` keeps the `ksud debug su` daemon install path available.
-  DirtyFrag still requires the separate diabl0w manager and is unchanged.
+  Private key is stored only as repo secret `PAYLOAD_SIGNING_KEY_B64`.
+- `exploit/src/wroot_stage.c` keeps the robust `late_rc=` fallback trigger for
+  the daemon install.
+- Workflows: `scripts/verify_ksu.sh`, `.github/workflows/ci.yml`,
+  `.github/workflows/publish-release.yml`, and PEM-secret `payloads.yml`.
+- Version: `versionCode 15`, `versionName 1.7.6`.
 
 ## Backups and rollback
 
-Backups were created before editing:
+Backups created before the v3.3.2 attempt:
 
 ```sh
-cd /storage/emulated/0/Project11/tmg-upstream
 git branch backup/pre-ksu-v3.3.2 2683b96cf889e2b2d6e6d974ede16a830cd99d89
 git bundle create /storage/emulated/0/Project11/backup/time-my-galaxy-rollback/upstream-pre-upgrade.bundle main
 mkdir -p /storage/emulated/0/Project11/backup/time-my-galaxy-rollback/files
@@ -117,53 +108,40 @@ sha256sum payloads/ksud-* payloads/ksud-next-* \
    > /storage/emulated/0/Project11/backup/time-my-galaxy-rollback/SHA256SUMS.original
 ```
 
-Rollback locally (restores the upstream fork tree; binary ksud files come from
-the backup branch/bundle):
+To inspect the v3.3.2 attempt: GitHub branch `attempt/ksu-v3.3.2` (commit
+`deb806470ede4d7daa9fb59d437f4ebfc398f75d`). Its release
+`v1.7.5-ksu3.3.2` was deleted and its payload release replaced by the v1.7.6
+payload rebuild.
 
-```sh
-cd /storage/emulated/0/Project11/tmg-upstream
-git checkout backup/pre-ksu-v3.3.2 -- \
-  app README.md exploit/src/wroot_stage.c exploit/src/wr_timerfd.c \
-  .github/workflows/payloads.yml payloads/ksud-*
-```
-
-Rollback on GitHub: revert the upgrade commit on `main` (or push the restored
-tree), delete the fork's `v1.7.5-ksu3.3.2` and `payloads` releases, restore the
-old `payload_signing.pem`, drop `PAYLOAD_SIGNING_KEY_B64`, and re-run the
-payload workflow. The original `MocLG/Time-My-Galaxy` repository is untouched.
+Rollback of the fork itself: revert the v1.7.6 commit on `main` or restore the
+pre-upgrade tree from `backup/pre-ksu-v3.3.2` / the bundle above. The original
+`MocLG/Time-My-Galaxy` repository is untouched.
 
 ## Verification commands
 
 ```sh
-# Component hashes, UAPI string, embedded KMIs, removed --ephemeral, URLs
+# Hashes, Provider pin, --ephemeral flags, fork URLs and cert
 bash scripts/verify_ksu.sh
 
-# Upstream asset provenance
-sha256sum KernelSU_v3.3.2_32767-release.apk ksud-aarch64-linux-android \
-  lkm-aarch64-android14-6.1_kernelsu.ko
-grep -a '3.3.2 (uapi: 7)' payloads/ksud-6.1.162-android14-11
-cmp ksud-aarch64-linux-android payloads/ksud-6.1.162-android14-11
+# Released APK (after publish-release.yml)
+curl -fsSL -O https://github.com/itselinachan/time-my-galaxy/releases/download/v1.7.6/Time-My-Galaxy-1.7.6-debug.apk
+curl -fsSL -O https://github.com/itselinachan/time-my-galaxy/releases/download/v1.7.6/SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt
 
-# Payload channel signature (after workflow publishes the payloads release)
-curl -fsSLO https://github.com/itselinachan/time-my-galaxy/releases/download/payloads/index.json
-curl -fsSLO https://github.com/itselinachan/time-my-galaxy/releases/download/payloads/index.json.sig
+# Payload channel signatures
+curl -fsSL -O https://github.com/itselinachan/time-my-galaxy/releases/download/payloads/index.json
+curl -fsSL -O https://github.com/itselinachan/time-my-galaxy/releases/download/payloads/index.json.sig
 openssl x509 -in app/src/main/res/raw/payload_signing.pem -pubkey -noout > cert.pub
 openssl dgst -sha256 -verify cert.pub -signature index.json.sig index.json
-
-# Release artifact (after workflow publishes the app release)
-curl -fsSL -o app.apk https://github.com/itselinachan/time-my-galaxy/releases/download/v1.7.5-ksu3.3.2/Time-My-Galaxy-1.7.5-ksu3.3.2-debug.apk
-sha256sum app.apk
 ```
 
-## SHA-256 manifest
+## SHA-256 manifest (shipped v1.7.6)
 
-| File | SHA-256 |
+| Artifact | SHA-256 |
 | --- | --- |
-| upstream `KernelSU_v3.3.2_32767-release.apk` | `6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790` |
-| upstream `ksud-aarch64-linux-android` | `6f8bea8ebd31517fa78b0f49855d2eec1505d4bc9891fc1e565d760a3d12833c` |
-| upstream `lkm-aarch64-android14-6.1_kernelsu.ko` | `47bca54a1312e160545e526aad6a76fe0f8e6748cc155cbdcae0344a22d4c10d` |
-| fork `payloads/ksud-*` (8 files) | `6f8bea8ebd31517fa78b0f49855d2eec1505d4bc9891fc1e565d760a3d12833c` each |
-| fork `payloads/ksud-next-*` (7 files) | `679504dd4e104dc1a296ed4ec795b5a5f3e808c2bd345a7ecfa201b40f1dca1d` each |
-| fork `app/src/main/res/raw/payload_signing.pem` | `56176e21eb4639069bde0ad2344230a2a977584ea9d0fb5de13bbe5e39b3f2bb` |
-| backup bundle `upstream-pre-upgrade.bundle` | `45d129dbf087ca5b9cece61f3adf3c8c47b4d84c9e4d73fe7785f0af8eaf2033` |
-| fork release APK `Time-My-Galaxy-1.7.5-ksu3.3.2-debug.apk` | filled by `publish-release.yml` (`SHA256SUMS.txt`) |
+| `KernelSU_v3.2.5_32525-release.apk` (upstream manager pin) | `1417081413bf7ab1de8e440ecbcb62685037c8f28f048f0f8b79e305b31ab916` |
+| `payloads/ksud-*` (8 Samsung-patched legacy helpers) | see table above |
+| `payloads/ksud-next-*` (7 files) | `679504dd4e104dc1a296ed4ec795b5a5f3e808c2bd345a7ecfa201b40f1dca1d` |
+| fork `payload_signing.pem` | `56176e21eb4639069bde0ad2344230a2a977584ea9d0fb5de13bbe5e39b3f2bb` |
+| `upstream-pre-upgrade.bundle` | `45d129dbf087ca5b9cece61f3adf3c8c47b4d84c9e4d73fe7785f0af8eaf2033` |
+| fork release APK `Time-My-Galaxy-1.7.6-debug.apk` | recorded in the release's `SHA256SUMS.txt` |

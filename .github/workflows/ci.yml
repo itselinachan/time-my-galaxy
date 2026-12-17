@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify bundled KernelSU v3.3.2 components
+      - name: Verify bundled KernelSU components
         run: bash scripts/verify_ksu.sh
 
       - name: Set up JDK 17

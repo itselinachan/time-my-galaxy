@@ -5,8 +5,9 @@ Payloads are keyed by the Samsung PDA string from
 `ro.build.version.incremental`.
 
 The exploit runs as the Android shell user (uid 2000) and loads the selected
-provider, KernelSU 3.3.2 (`me.weishu.kernelsu`, UAPI 7) or KernelSU-Next 3.4.2
-(`com.rifsxd.ksunext`). It never runs inside the app sandbox. The shell comes
+provider, Samsung-patched KernelSU 3.2.5 (`me.weishu.kernelsu`, UAPI 5) or
+KernelSU-Next 3.4.2 (`com.rifsxd.ksunext`). It never runs inside the app
+sandbox. The shell comes
 from the app's own adb port when that is set up, and from Shizuku otherwise, so
 only the first run on a device needs Shizuku.
 
@@ -19,8 +20,8 @@ has three pages: Exploit, Tools, and History.
 
 - `app/` Android app sources and resources
 - `payloads/<BUILD>/profile.json` per-build profile
-- `payloads/ksud-<release>` upstream KernelSU v3.3.2 helper per kernel release
-  (same verified binary; picks its embedded LKM by KMI)
+- `payloads/ksud-<release>` Samsung-patched KernelSU helper per kernel release
+  (embeds a single target LKM; the 6.1 helpers accept `--ephemeral` for DEFEX)
 - `payloads/ksud-next-<release>` KernelSU-Next 3.4.2 helper per kernel release
 - `exploit/` payload sources and build script
 - `tools/` firmware porting and packing scripts
@@ -74,9 +75,11 @@ Each build has a porter-generated `payloads/<BUILD>/profile.json`, and its
 kernel release needs a `payloads/ksud-<release>` helper. A
 `payloads/ksud-next-<release>` helper adds the KernelSU-Next provider to the
 same release. The packer keys both helpers by kernel release, so one file
-covers every build with the same kernel. The legacy helper is upstream
-KernelSU v3.3.2 (`ksud-aarch64-linux-android`), which embeds the LKM for each
-supported KMI and detects the running kernel automatically. The app downloads only
+covers every build with the same kernel. The legacy helper is a Samsung-patched
+KernelSU build that embeds the LKM for its target release and keeps live text
+patching disabled on Exynos EL2. It stays on the v3.2.5 base because upstream
+v3.3.2 ships a stock LKM without Samsung KDP/RKP/DEFEX handling, which hard-locks
+the device during late-load. The app downloads only
 the manifest and bundle for the running build, verifies the signature and file
 hashes, and stores them in app-private storage. If the server is unreachable,
 the last saved bundle is verified again and used, so the first run needs
@@ -226,13 +229,16 @@ panic the device. A panic is harmless: the kernel oopses, the device restarts,
 and nothing is written to storage on the way down. Run it only on a device you
 own and can recover with a hard reboot (Power + Volume Down, about 10 s).
 
-## Fork upgrade
+## Fork notes
 
-This fork upgrades the embedded KernelSU manager pin and kernel-side helpers
-from the previous fork's v3.2.5 binaries to upstream
-[tiann/KernelSU v3.3.2](https://github.com/tiann/KernelSU/releases/tag/v3.3.2)
-with provenance, rollback and verification details in
-[KERNELSU_UPGRADE.md](KERNELSU_UPGRADE.md).
+This fork points payload downloads, update checks and build metadata at
+`itselinachan/time-my-galaxy` and signs its `payloads` release with a fork-owned
+RSA certificate. The legacy KernelSU provider remains the Samsung-patched
+v3.2.5 build: a test upgrade to upstream tiann/KernelSU v3.3.2 hard-froze the
+device during late-load because the stock v3.3.2 LKM lacks Samsung
+KDP/RKP/DEFEX and no-patch-text support. That attempt is preserved on the
+`attempt/ksu-v3.3.2` branch; provenance, verification and rollback details are
+in [KERNELSU_UPGRADE.md](KERNELSU_UPGRADE.md).
 
 ## License
 

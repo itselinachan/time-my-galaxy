@@ -33,7 +33,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Verify bundled KernelSU v3.3.2 components
+      - name: Verify bundled KernelSU components
         run: bash scripts/verify_ksu.sh
 
       - name: Build every payload

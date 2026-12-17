@@ -46,13 +46,13 @@ final class Provider {
     }
 
     static final Provider LEGACY = new Provider(
-            LEGACY_ID, "KernelSU", "me.weishu.kernelsu", 32767L, "v3.3.2", "3.3.2",
-            "ksud", "--allow-shell",
-            "KernelSU_v3.3.2_32767-release.apk",
-            "https://github.com/tiann/KernelSU/releases/download/v3.3.2/"
-                    + "KernelSU_v3.3.2_32767-release.apk",
-            "6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790",
-            14_877_611L);
+            LEGACY_ID, "KernelSU", "me.weishu.kernelsu", 32525L, "v3.2.5", "3.2.5",
+            "ksud", "--ephemeral --allow-shell",
+            "KernelSU_v3.2.5_32525-release.apk",
+            "https://github.com/tiann/KernelSU/releases/download/v3.2.5/"
+                    + "KernelSU_v3.2.5_32525-release.apk",
+            "1417081413bf7ab1de8e440ecbcb62685037c8f28f048f0f8b79e305b31ab916",
+            9_083_665L);
 
     static final Provider NEXT = new Provider(
             NEXT_ID, "KernelSU-Next", "com.rifsxd.ksunext", 33355L, "v3.4.2", "3.4.2",

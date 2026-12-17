@@ -1,55 +1,78 @@
 #!/usr/bin/env bash
-# Verify the KernelSU components bundled by this fork against the tiann v3.3.2
-# release before any build or payload pack runs.
+# Verify the KernelSU components bundled by this fork before any build or
+# payload pack runs.
+#
+# The legacy helpers are the original Samsung-patched builds (not upstream
+# tiann v3.3.2: the stock v3.3.2 LKM hard-locks Samsung devices on late-load).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-KSUD_SHA256="6f8bea8ebd31517fa78b0f49855d2eec1505d4bc9891fc1e565d760a3d12833c"
 NEXT_KSUD_SHA256="679504dd4e104dc1a296ed4ec795b5a5f3e808c2bd345a7ecfa201b40f1dca1d"
-MANAGER_SHA256="6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790"
-MANAGER_BYTES="14877611"
+MANAGER_SHA256="1417081413bf7ab1de8e440ecbcb62685037c8f28f048f0f8b79e305b31ab916"
+MANAGER_BYTES="9083665"
 
-mapfile -t ksuds < <(find payloads -maxdepth 1 -type f -name 'ksud-*' \
+declare -A LEGACY=(
+    ["payloads/ksud-5.15.197-android13-8-34343818-abS911BXXUAGZIF"]="3487bde89b33043bd6aa09db68d21a6375aaa126e131fda53b6f6318327b0081"
+    ["payloads/ksud-6.1.128-android14-11-32532371-abX210XXSCEZEB"]="2678c3ec03e898a098678f8b4d254d8e10f19481c20e8d3896fd92630b7a37bb"
+    ["payloads/ksud-6.1.138-android14-11"]="5cd19258692d87743a92078b25b40974d07e30a4f7e7dbeb10777ae039db7c7c"
+    ["payloads/ksud-6.1.145-android14-11-abX236BXXS7BZI3"]="04823cfcb16a7dd1fecd311a89528903e2cc6eae186463eee3a2e92c27ababd9"
+    ["payloads/ksud-6.1.157-android14-11"]="cad53d0ddea50299afd169614cedb05f81ecad51d8278b0f37579495b34b7a8e"
+    ["payloads/ksud-6.1.162-android14-11"]="5cd19258692d87743a92078b25b40974d07e30a4f7e7dbeb10777ae039db7c7c"
+    ["payloads/ksud-6.1.162-android14-11-abX236BXXU7CZK7"]="5cd19258692d87743a92078b25b40974d07e30a4f7e7dbeb10777ae039db7c7c"
+    ["payloads/ksud-6.6.127-android15-8-abA566BXXSFDZK1-4k"]="df8f96264b23f3cb493ff5e765ae737ca654acdbb68c748a486062a6da640512"
+)
+
+mapfile -t found < <(find payloads -maxdepth 1 -type f -name 'ksud-*' \
     ! -name 'ksud-next-*' | sort)
-if [ "${#ksuds[@]}" -eq 0 ]; then
-    echo "no payloads/ksud-<release> helpers found" >&2
+if [ "${#found[@]}" -ne "${#LEGACY[@]}" ]; then
+    echo "expected ${#LEGACY[@]} legacy ksud helpers, found ${#found[@]}" >&2
     exit 1
 fi
-for helper in "${ksuds[@]}"; do
-    printf '%s  %s\n' "$KSUD_SHA256" "$helper" | sha256sum -c -
-    grep -aq '3.3.2 (uapi: 7)' "$helper"
-    for kmi in android13-5.15_kernelsu.ko android14-6.1_kernelsu.ko \
-               android15-6.6_kernelsu.ko; do
-        grep -aq "$kmi" "$helper"
-    done
+
+for helper in "${found[@]}"; do
+    expected="${LEGACY[$helper]:-}"
+    if [ -z "$expected" ]; then
+        echo "unexpected legacy helper: $helper" >&2
+        exit 1
+    fi
+    printf '%s  %s\n' "$expected" "$helper" | sha256sum -c -
+done
+
+# The 6.1 helpers are the custom Samsung KernelSU 3.2.5 build that accepts
+# --ephemeral to skip /data/adb staging under DEFEX.
+for helper in payloads/ksud-6.1.*; do
+    grep -aq 'ephemeral' "$helper"
+    grep -aq '3\.2\.5' "$helper"
 done
 
 mapfile -t next_helpers < <(find payloads -maxdepth 1 -type f -name 'ksud-next-*' | sort)
+if [ "${#next_helpers[@]}" -eq 0 ]; then
+    echo "no payloads/ksud-next-* helpers found" >&2
+    exit 1
+fi
 for helper in "${next_helpers[@]}"; do
     printf '%s  %s\n' "$NEXT_KSUD_SHA256" "$helper" | sha256sum -c -
-    grep -aq '3.4.2 (uapi: 5)' "$helper"
+    grep -aq '3\.4\.2 (uapi: 5)' "$helper"
 done
 
 provider="app/src/main/java/dev/lukag/timemygalaxy/Provider.java"
-grep -q '32767L, "v3.3.2", "3.3.2"' "$provider"
-grep -q '"KernelSU_v3.3.2_32767-release.apk"' "$provider"
-grep -q '"6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790"' "$provider"
-grep -q '14_877_611L' "$provider"
-grep -q 'https://github.com/tiann/KernelSU/releases/download/v3.3.2/' "$provider"
-if grep -Eq '32525|v3\.2\.5|KernelSU_v3\.2\.5' "$provider" \
+grep -q '32525L, "v3.2.5", "3.2.5"' "$provider"
+grep -q '"--ephemeral --allow-shell"' "$provider"
+grep -q '"KernelSU_v3.2.5_32525-release.apk"' "$provider"
+grep -q '"1417081413bf7ab1de8e440ecbcb62685037c8f28f048f0f8b79e305b31ab916"' "$provider"
+grep -q '9_083_665L' "$provider"
+grep -q 'https://github.com/tiann/KernelSU/releases/download/v3.2.5/' "$provider"
+if grep -Eq '32767|v3\.3\.2|KernelSU_v3\.3\.2' "$provider" \
     app/src/main/res/layout/page_tools.xml; then
-    echo "stale KernelSU v3.2.5 reference remains" >&2
+    echo "stale KernelSU v3.3.2 reference remains" >&2
     exit 1
 fi
 
-# Upstream v3.3.2 removed the old ksud late-load --ephemeral flag.
-if grep -Eq 'late-load --ephemeral|LARGS="--ephemeral' \
-    exploit/src/wroot_stage.c exploit/src/wr_timerfd.c; then
-    echo "stale --ephemeral late-load argument" >&2
-    exit 1
-fi
-grep -q 'LARGS=\\"--allow-shell\\"' exploit/src/wroot_stage.c
+# Legacy late-load keeps --ephemeral for Samsung DEFEX; Next does not take it.
+grep -qF 'LARGS=\"--ephemeral --allow-shell\"' exploit/src/wroot_stage.c
+grep -qF 'LARGS=\"--allow-shell\"' exploit/src/wroot_stage.c
+grep -qF 'late-load --ephemeral --allow-shell' exploit/src/wr_timerfd.c
 
 # The fork's certificate signs the payload channel and must be X.509 RSA.
 cert="app/src/main/res/raw/payload_signing.pem"
@@ -66,4 +89,4 @@ grep -q 'https://api.github.com/repos/itselinachan/time-my-galaxy/releases/lates
     app/src/main/java/dev/lukag/timemygalaxy/UpdateCheck.java
 grep -q 'https://github.com/itselinachan/time-my-galaxy' app/build.gradle
 
-echo "KernelSU v3.3.2 verification passed (${#ksuds[@]} ksud helper(s), manager sha256 $MANAGER_SHA256, bytes $MANAGER_BYTES)"
+echo "KernelSU component verification passed (${#found[@]} legacy helpers, ${#next_helpers[@]} next helpers)"

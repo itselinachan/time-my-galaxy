@@ -65,7 +65,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Off: KernelSU v3.3.2 · On: KernelSU-Next v3.4.2" />
+                    android:text="Off: KernelSU v3.2.5 · On: KernelSU-Next v3.4.2" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/repairButton"
