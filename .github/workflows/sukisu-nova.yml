@@ -55,7 +55,7 @@ jobs:
             'tools/sukisu-nova/patches/0001-samsung-kdp-rkp-defex.patch' | sha256sum -c -
           for p in tools/sukisu-nova/patches/*.patch; do
             echo "applying $p"
-            git -C sukisu apply "$p"
+            git -C sukisu apply "$GITHUB_WORKSPACE/$p"
           done
 
       - name: Build Samsung KDP LKM (6.1.162-android14-11)
@@ -167,7 +167,7 @@ jobs:
             'tools/sukisu-nova/patches/0001-samsung-kdp-rkp-defex.patch' | sha256sum -c -
           for p in tools/sukisu-nova/patches/*.patch; do
             echo "applying $p"
-            git -C sukisu apply "$p"
+            git -C sukisu apply "$GITHUB_WORKSPACE/$p"
           done
 
       - uses: actions/download-artifact@v4
