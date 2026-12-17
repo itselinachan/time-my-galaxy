@@ -60,7 +60,7 @@ jobs:
 
       - name: Build Samsung KDP LKM (6.1.162-android14-11)
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           cd sukisu/kernel
           REL="6.1.162-android14-11"
           echo "$REL" > /opt/ddk/kdir/android14-6.1/include/config/kernel.release
@@ -73,11 +73,19 @@ jobs:
             CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y \
             CC=clang make -j"$(nproc)" LOCAL_COUNT=9001 2>&1 | tee /tmp/lkm-build.log
           grep -F -- '-- SukiSU-Nova version: 35000' /tmp/lkm-build.log
+          ls -lh kernelsu.ko
+          echo "=== strip debug"
           llvm-strip -d kernelsu.ko
-          llvm-nm kernelsu.ko | grep -q 'ksu_samsung_kdp_init'
-          llvm-nm kernelsu.ko | grep -q 'ksu_samsung_defex_init'
-          llvm-nm kernelsu.ko | grep -q 'ksu_samsung_rkp_init'
+          echo "=== nm symbols"
+          llvm-nm kernelsu.ko > /tmp/ksu-nm.txt
+          grep -E 'ksu_samsung_(kdp|defex|rkp)_init' /tmp/ksu-nm.txt
+          grep -q ' T ksu_samsung_kdp_init' /tmp/ksu-nm.txt
+          grep -q ' T ksu_samsung_defex_init' /tmp/ksu-nm.txt
+          grep -q ' T ksu_samsung_rkp_init' /tmp/ksu-nm.txt
+          echo "=== vermagic"
+          grep -ao 'vermagic=[^\x00]*' kernelsu.ko | head -5
           grep -aq 'vermagic=6.1.162-android14-11 SMP preempt mod_unload modversions aarch64' kernelsu.ko
+          echo "=== patch module_layout"
           python3 - 0xea759d7f kernelsu.ko <<'PY'
           import struct, sys
           crc = int(sys.argv[1], 16)
@@ -127,6 +135,7 @@ jobs:
           open(dst, 'wb').write(bytes(d))
           print(f'__versions: {old} -> {vers_size} bytes, module_layout crc=0x{crc:x}')
           PY
+          echo "=== final"
           sha256sum kernelsu.ko
           ls -l kernelsu.ko
 
