@@ -1,0 +1,51 @@
+SukiSU-Nova v3.0.0 Samsung KDP/RKP/DEFEX experimental build
+===========================================================
+
+Upstream SukiSU-Nova:
+
+  Project:  https://github.com/SukiSU-Nova/SukiSU-Nova
+  Version:  v3.0.0
+  Commit:   c60f21b9e00e35e898f8d21e0612465b76b9beec
+  License:  GNU General Public License v3.0 (see LICENSE in this directory)
+
+Samsung KDP/RKP/DEFEX and no-patch-text patch:
+
+  Project:  https://github.com/HazY-Codes/UmamiRoot
+  Path:     patches/sukisu-nova-samsung-kdp-rkp-defex.patch
+  Commit:   65c05a081a4feeff76b3b270a18fba9f385af5e9
+  License:  GNU General Public License v3.0
+  SHA-256:  55fe2ba4c3bad32065722154c490b4ca9d29875493d3b7d70219af2a68ed9ed1
+
+  The patch adds Samsung KDP credential handling, DEFEX synchronization,
+  RKP-safe kprobe/kretprobe fallbacks, no-patch-text mode for Exynos EL2,
+  and Samsung-safe late-load daemon staging and soft-reboot handling.
+
+Official SukiSU-Nova v3.0.0 release assets used by the build:
+
+  SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk (manager)
+    Size:     12016450 bytes
+    SHA-256:  1202adb835a64d8b3df703da7884a2966f8728c131cffb29fb5f48d31d81ac85
+
+  ksud-aarch64-linux-android (source of the six BuiltZygisk assets)
+    Size:     8704240 bytes
+    SHA-256:  61e81ce1d1508e2edbf9bcd2ec7bb5535bd4856f009509194f808631ae2e908f
+
+  ksuinit-aarch64 (embedded in ksud)
+    Size:     644672 bytes
+    SHA-256:  8ccf81d30ba553aae9c66e617e0440fbad3d1ad48c5f046c636566a448ea1763
+
+The official v3.0.0 `lkm-aarch64-android14-6.1_kernelsu.ko` is stock upstream
+and is NOT used: it lacks Samsung KDP/RKP/DEFEX and no-patch-text handling.
+
+The build workflow is .github/workflows/sukisu-nova.yml. It compiles the LKM
+from the pinned v3.0.0 source plus the patch with DDK
+ghcr.io/ylarod/ddk-min:android14-6.1-20260313, CONFIG_KSU=m, CONFIG_KPM=y,
+CONFIG_KSU_SAMSUNG_KDP=y, CONFIG_KSU_SAMSUNG_RKP=y,
+CONFIG_KSU_SAMSUNG_DEFEX=y, CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y, vermagic
+6.1.162-android14-11 and GKI module_layout CRC 0xea759d7f. It embeds the
+stripped LKM, the pinned ksuinit and the extracted BuiltZygisk assets into a
+self-built ksud and stores the resulting binary in
+payloads/ksud-nova-6.1.162-android14-11.
+
+This provider is experimental and opt-in. It has not been verified on SM-A376B
+hardware yet.
