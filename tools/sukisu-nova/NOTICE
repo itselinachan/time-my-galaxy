@@ -4,7 +4,7 @@ SukiSU-Nova v3.0.0 Samsung KDP/RKP/DEFEX experimental build
 Upstream SukiSU-Nova:
 
   Project:  https://github.com/SukiSU-Nova/SukiSU-Nova
-  Version:  v3.0.0
+  Version:  v3.0.0 (tag commit count 4001; kernel version pinned to 35000)
   Commit:   c60f21b9e00e35e898f8d21e0612465b76b9beec
   License:  GNU General Public License v3.0 (see LICENSE in this directory)
 

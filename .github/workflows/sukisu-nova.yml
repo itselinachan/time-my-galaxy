@@ -47,7 +47,7 @@ jobs:
           # The repository also tags this commit manager-ci. Remove that tag so
           # both ksud's build.rs and the Kbuild describe it as v3.0.0.
           git tag -d manager-ci >/dev/null 2>&1 || true
-          test "$(git rev-list --count HEAD)" = "9001"
+          test "$(git rev-list --count HEAD)" = "4001"
           test "$(git describe --tags --always)" = "v3.0.0"
           cd ..
           printf '%s  %s\n' \
@@ -67,7 +67,7 @@ jobs:
           sed -i "s|^#define UTS_RELEASE .*|#define UTS_RELEASE \"$REL\"|" \
             /opt/ddk/kdir/android14-6.1/include/generated/utsrelease.h
           # LOCAL_COUNT pins the kernel-reported version to 35000, matching the
-          # v3.0.0 manager, instead of counting a newer upstream main branch.
+          # v3.0.0 manager, instead of counting the current upstream main branch.
           CONFIG_KSU=m CONFIG_KPM=y CONFIG_KSU_SAMSUNG_KDP=y \
             CONFIG_KSU_SAMSUNG_RKP=y CONFIG_KSU_SAMSUNG_DEFEX=y \
             CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y \
