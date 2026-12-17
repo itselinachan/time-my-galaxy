@@ -1,0 +1,108 @@
+package dev.lukag.timemygalaxy;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/**
+ * Which KernelSU flavour a run uses: the daemon that is staged, the
+ * late-load arguments its helper passes, and the manager that gets pinned.
+ */
+final class Provider {
+
+    static final String PREF = "provider";
+    static final String LEGACY_ID = "kernelsu";
+    static final String NEXT_ID = "kernelsu-next";
+    static final String SAMSUNG_ID = "kernelsu-samsung";
+
+    final String id;
+    final String label;
+    final String packageName;
+    final long versionCode;
+    final String versionName;
+    final String ksudVersionToken;
+    final String payloadFile;
+    final String lateLoadArgs;
+    final String apkName;
+    final String apkUrl;
+    final String apkSha256;
+    final long apkBytes;
+
+    private Provider(String id, String label, String packageName, long versionCode,
+            String versionName, String ksudVersionToken, String payloadFile,
+            String lateLoadArgs, String apkName, String apkUrl, String apkSha256,
+            long apkBytes) {
+        this.id = id;
+        this.label = label;
+        this.packageName = packageName;
+        this.versionCode = versionCode;
+        this.versionName = versionName;
+        this.ksudVersionToken = ksudVersionToken;
+        this.payloadFile = payloadFile;
+        this.lateLoadArgs = lateLoadArgs;
+        this.apkName = apkName;
+        this.apkUrl = apkUrl;
+        this.apkSha256 = apkSha256;
+        this.apkBytes = apkBytes;
+    }
+
+    static final Provider LEGACY = new Provider(
+            LEGACY_ID, "KernelSU", "me.weishu.kernelsu", 32767L, "v3.3.2", "3.3.2",
+            "ksud", "--allow-shell",
+            "KernelSU_v3.3.2_32767-release.apk",
+            "https://github.com/tiann/KernelSU/releases/download/v3.3.2/"
+                    + "KernelSU_v3.3.2_32767-release.apk",
+            "6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790",
+            14_877_611L);
+
+    static final Provider NEXT = new Provider(
+            NEXT_ID, "KernelSU-Next", "com.rifsxd.ksunext", 33355L, "v3.4.2", "3.4.2",
+            "ksud-next", "--allow-shell",
+            "KernelSU_Next_v3.4.2_33355-release.apk",
+            "https://github.com/KernelSU-Next/KernelSU-Next/releases/download/v3.4.2/"
+                    + "KernelSU_Next_v3.4.2_33355-release.apk",
+            "774a5511f7034a4930e881114e202319cbdc34c5aaaa5c7c6b6d2902364e4c58",
+            16_682_167L);
+
+    /**
+     * diabl0w's Samsung fork. Same package id as stock KernelSU, so the two
+     * replace each other; it is the manager DirtyFrag requires on Samsung
+     * because it is the one that ships a libksud.so for these kernels.
+     */
+    static final Provider SAMSUNG = new Provider(
+            SAMSUNG_ID, "KernelSU (Samsung)", "me.weishu.kernelsu", 32687L, "samsung-v2.2",
+            "2.2", "ksud", "--ephemeral --allow-shell",
+            "KernelSU_samsung-v2.2_32687-release.apk",
+            "https://github.com/diabl0w/KernelSU/releases/download/samsung-v2.2/"
+                    + "KernelSU_samsung-v2.2_32687-release.apk",
+            "761dffad54ae080a4977971db7b04e2fc65c2d9b5e2336accca4a85661290a69",
+            7_607_475L);
+
+    static Provider of(String id) {
+        if (NEXT_ID.equals(id)) {
+            return NEXT;
+        }
+        if (SAMSUNG_ID.equals(id)) {
+            return SAMSUNG;
+        }
+        return LEGACY;
+    }
+
+    static Provider selected(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences("wroot-ui",
+                Context.MODE_PRIVATE);
+        return of(prefs.getString(PREF, LEGACY_ID));
+    }
+
+    static void select(Context context, Provider provider) {
+        context.getSharedPreferences("wroot-ui", Context.MODE_PRIVATE).edit()
+                .putString(PREF, provider.id).apply();
+    }
+
+    boolean isNext() {
+        return NEXT_ID.equals(id);
+    }
+
+    boolean isSamsung() {
+        return SAMSUNG_ID.equals(id);
+    }
+}
