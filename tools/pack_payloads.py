@@ -7,6 +7,7 @@ Inputs (all tracked in the repository):
     payloads/ksud-<KERNEL>          KernelSU helper for that kernel release
     payloads/ksud-next-<KERNEL>     optional KernelSU-Next helper for it
     payloads/ksud-331-<KERNEL>      optional Samsung KDP KernelSU 3.3.1 helper
+    payloads/ksud-nova-<KERNEL>     optional Samsung KDP SukiSU-Nova 3.0.0 helper
 
 Built binaries (from exploit/build.sh):
 
@@ -35,7 +36,7 @@ import time
 import zipfile
 
 CORE = ("wr_timerfd", "wr_exec", "ksud", "profile.json")
-EXECUTABLE = {"wr_timerfd", "wr_exec", "ksud", "ksud-next", "ksud-331"}
+EXECUTABLE = {"wr_timerfd", "wr_exec", "ksud", "ksud-next", "ksud-331", "ksud-nova"}
 SCHEMA = 1
 
 
@@ -142,6 +143,11 @@ def main():
             entries["ksud-331"] = ksu331
             names.append("ksud-331")
             providers.append("kernelsu-331")
+        nova = os.path.join(root, "payloads", f"ksud-nova-{release}")
+        if os.path.isfile(nova):
+            entries["ksud-nova"] = nova
+            names.append("ksud-nova")
+            providers.append("sukisu-nova")
 
         zip_name = f"payload-{build}.zip"
         zip_path = os.path.join(out, zip_name)

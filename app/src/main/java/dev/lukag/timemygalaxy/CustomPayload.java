@@ -51,8 +51,8 @@ final class CustomPayload {
     private static final long MAX_TOTAL_BYTES = 128L * 1024 * 1024;
 
     private static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
-            "wr_timerfd", "wr_exec", "ksud", "ksud-next", "ksud-331", "profile.json",
-            FLAVOR));
+            "wr_timerfd", "wr_exec", "ksud", "ksud-next", "ksud-331", "ksud-nova",
+            "profile.json", FLAVOR));
 
     private CustomPayload() {
     }
@@ -280,11 +280,13 @@ final class CustomPayload {
         boolean legacy = new File(dir, Provider.LEGACY.payloadFile).isFile();
         boolean next = new File(dir, Provider.NEXT.payloadFile).isFile();
         boolean ksu331 = new File(dir, Provider.KSU331.payloadFile).isFile();
+        boolean nova = new File(dir, Provider.SUKISU.payloadFile).isFile();
         String named = flavor == null ? "" : flavor.optString("flavor", "");
 
         if (!named.isEmpty()) {
             if (!Provider.LEGACY_ID.equals(named) && !Provider.NEXT_ID.equals(named)
-                    && !Provider.KSU331_ID.equals(named)) {
+                    && !Provider.KSU331_ID.equals(named)
+                    && !Provider.SUKISU_ID.equals(named)) {
                 throw new IOException("unknown flavor " + named);
             }
             Provider provider = Provider.of(named);
@@ -293,9 +295,13 @@ final class CustomPayload {
             }
             return provider;
         }
-        int present = (legacy ? 1 : 0) + (next ? 1 : 0) + (ksu331 ? 1 : 0);
+        int present = (legacy ? 1 : 0) + (next ? 1 : 0) + (ksu331 ? 1 : 0)
+                + (nova ? 1 : 0);
         if (present > 1) {
             throw new IOException("archive has multiple ksud flavours; add flavor to " + FLAVOR);
+        }
+        if (nova) {
+            return Provider.SUKISU;
         }
         if (ksu331) {
             return Provider.KSU331;
@@ -306,7 +312,7 @@ final class CustomPayload {
         if (legacy) {
             return Provider.LEGACY;
         }
-        throw new IOException("archive has no ksud, ksud-next or ksud-331");
+        throw new IOException("archive has no ksud, ksud-next, ksud-331 or ksud-nova");
     }
 
     private static byte[] read(File file) throws Exception {

@@ -32,7 +32,23 @@ SM-A376B hardware yet. It is opt-in only; the default provider remains the
 proven Samsung-patched v3.2.5. Keep a hard-reboot path (Power + Volume Down
 ~10 s).
 
-Built artifacts (fill in workflow run and hashes after the build):
+Built artifacts from workflow run
+[`50103633642`](https://github.com/itselinachan/time-my-galaxy/actions/runs/50103633642)
+at commit `2cc4a10432c47266dfa77db256b2ab9fadd72375`:
 
-- LKM `kernelsu.ko`: TBD
-- `payloads/ksud-nova-6.1.162-android14-11`: TBD (reports `3.0.0 (uapi: 6)`)
+- LKM `kernelsu.ko` (stripped): 714,752 B, SHA-256
+  `cc8a90e64e1690fc35354e4474cf4935f9a19c450ff5c9abb4da3557d8966fb7`.
+  ELF64 AArch64 relocatable module; vermagic
+  `6.1.162-android14-11 SMP preempt mod_unload modversions aarch64`;
+  `__versions` holds only `module_layout` with CRC `0xea759d7f`; exports
+  `ksu_samsung_kdp_init`, `ksu_samsung_defex_init` and `ksu_samsung_rkp_init`;
+  `ksu_patch_text` is the no-patch-text stub that returns `-EOPNOTSUPP`
+  (`live patching disabled on Samsung EL2` string present); `check_symbol`
+  passed against the DDK vmlinux.
+- `payloads/ksud-nova-6.1.162-android14-11`: 7,339,848 B, SHA-256
+  `ac398947ffa0d353b96254238d46e1ace312fc02e807d16d22043b9a746444ac`.
+  Reports `3.0.0 (uapi: 6)`, contains `allow-shell`, `soft-reboot` and
+  `com.sukisu.nova`, does not contain `ephemeral`, and embeds the built LKM
+  byte-for-byte (verified at `.rodata` offset `0x41a8e`) plus the pinned
+  official `ksuinit-aarch64` and six BuiltZygisk assets extracted from the
+  pinned official v3.0.0 `ksud-aarch64-linux-android`.

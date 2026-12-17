@@ -88,6 +88,85 @@ from the repo/payloads entirely, revert the v1.7.7 commit and delete
 `payloads/ksud-331-6.1.162-android14-11`, then push a `payloads:` commit (or
 revert to backup branch `backup/pre-ksu-331-provider` at `1baee10`).
 
+## Experimental SukiSU-Nova v3.0.0 KDP provider (opt-in, v1.7.8)
+
+Release **v1.7.8** adds an opt-in `sukisu-nova` provider for payloads whose
+kernel release is `6.1.162-android14-11`. The default provider remains the
+proven Samsung-patched v3.2.5. Switching to SukiSU-Nova requires an explicit
+confirmation dialog on Tools, pins the official SukiSU-Nova v3.0.0 manager
+(`com.sukisu.nova`, versionCode 35000) and stages `ksud-nova`. Switching back
+to v3.2.5 reinstalls manager 32525 and removes `com.sukisu.nova` on the next
+run.
+
+Source: `https://github.com/SukiSU-Nova/SukiSU-Nova`, tag `v3.0.0`, commit
+`c60f21b9e00e35e898f8d21e0612465b76b9beec` (tag commit count 4001, GPL-3.0,
+UAPI 6). The Samsung KDP/RKP/DEFEX/no-patch-text patch is
+`patches/sukisu-nova-samsung-kdp-rkp-defex.patch` from `HazY-Codes/UmamiRoot`
+(commit `65c05a081a4feeff76b3b270a18fba9f385af5e9`, GPL-3.0), SHA-256
+`55fe2ba4c3bad32065722154c490b4ca9d29875493d3b7d70219af2a68ed9ed1`. The LKM
+is compiled with `CONFIG_KSU=m`, `CONFIG_KPM=y`, `CONFIG_KSU_SAMSUNG_KDP=y`,
+`CONFIG_KSU_SAMSUNG_RKP=y`, `CONFIG_KSU_SAMSUNG_DEFEX=y`,
+`CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y`, DDK
+`ghcr.io/ylarod/ddk-min:android14-6.1-20260313`, vermagic
+`6.1.162-android14-11` and GKI `module_layout` CRC `0xea759d7f`. The official
+`ksuinit-aarch64` and six BuiltZygisk assets extracted from the pinned official
+v3.0.0 `ksud-aarch64-linux-android` are embedded alongside the LKM. Patches and
+notices are in `tools/sukisu-nova/`; workflow `.github/workflows/sukisu-nova.yml`
+builds the artifacts (manual dispatch only; nothing is published automatically).
+
+The official v3.0.0 `lkm-aarch64-android14-6.1_kernelsu.ko` is stock upstream
+and is NOT used: it lacks Samsung KDP/RKP/DEFEX and no-patch-text handling.
+
+Official manager pin for this provider (`Provider.SUKISU`):
+
+- package `com.sukisu.nova`, versionCode `35000`, version `v3.0.0`
+- `SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk`, 12,016,450 B, sha256
+  `1202adb835a64d8b3df703da7884a2966f8728c131cffb29fb5f48d31d81ac85`
+- URL `https://github.com/SukiSU-Nova/SukiSU-Nova/releases/download/v3.0.0/SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk`
+- late-load args `--allow-shell`
+
+Build verification (workflow run
+[`50103633642`](https://github.com/itselinachan/time-my-galaxy/actions/runs/50103633642),
+commit `2cc4a10432c47266dfa77db256b2ab9fadd72375`):
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `tools/sukisu-nova/patches/0001-samsung-kdp-rkp-defex.patch` | 58839 | `55fe2ba4c3bad32065722154c490b4ca9d29875493d3b7d70219af2a68ed9ed1` |
+| built `kernelsu.ko` (stripped) | 714752 | `cc8a90e64e1690fc35354e4474cf4935f9a19c450ff5c9abb4da3557d8966fb7` |
+| `payloads/ksud-nova-6.1.162-android14-11` | 7339848 | `ac398947ffa0d353b96254238d46e1ace312fc02e807d16d22043b9a746444ac` |
+
+Checks performed on the built artifacts:
+
+- Source pinned to SukiSU-Nova `v3.0.0` commit
+  `c60f21b9e00e35e898f8d21e0612465b76b9beec`, tag commit count 4001, and the
+  Samsung patch SHA-256 verified before applying.
+- LKM reports `-- SukiSU-Nova version: 35000`, `com.sukisu.nova`, KPM enabled;
+  ELF64 AArch64 relocatable module, vermagic
+  `6.1.162-android14-11 SMP preempt mod_unload modversions aarch64`,
+  `__versions` with `module_layout` CRC `0xea759d7f` only; exports
+  `ksu_samsung_kdp_init`, `ksu_samsung_defex_init` and `ksu_samsung_rkp_init`;
+  `ksu_patch_text` compiles to the `-EOPNOTSUPP` stub (`live patching disabled
+  on Samsung EL2` string present); `check_symbol` passes against the DDK
+  vmlinux.
+- `ksud` reports `3.0.0 (uapi: 6)`, contains `allow-shell`, `soft-reboot` and
+  `com.sukisu.nova`, contains no `ephemeral` flag, and embeds the built LKM
+  byte-for-byte (verified at `.rodata` offset `0x41a8e`). Official
+  `ksuinit-aarch64` SHA-256 `8ccf81d3...ea1763` and official v3.0.0
+  `ksud-aarch64-linux-android` SHA-256 `61e81ce1...2e908f` were verified
+  before extracting the six BuiltZygisk assets.
+- `scripts/verify_ksu.sh` pins the built helper SHA-256 and checks the helper
+  strings plus provider, ManagerPin, PayloadChannel, CustomPayload and
+  `wroot_stage` integration.
+
+Risk and rollback for SukiSU-Nova: a failed load can panic or freeze the device;
+keep Power + Volume Down (~10 s) ready. To return to the proven setup, open the
+app, switch **SukiSU-Nova 3.0.0 KDP** off (select v3.2.5) and run again so
+ManagerPin reinstalls 32525, removes `com.sukisu.nova`, and stages the v3.2.5
+helper. To remove the option from the repo/payloads entirely, revert the v1.7.8
+commit, delete `payloads/ksud-nova-6.1.162-android14-11`, and push a `payloads:`
+commit (or revert to backup branch `backup/pre-sukisu-nova-provider` at
+`ad99e33`).
+
 ## v3.3.2 assets examined (attempt branch, not shipped)
 
 Source: `https://github.com/tiann/KernelSU`, tag `v3.3.2`, tag commit
@@ -149,8 +228,10 @@ Fork-only changes kept in v1.7.6:
 - Workflows: `scripts/verify_ksu.sh`, `.github/workflows/ci.yml`,
   `.github/workflows/publish-release.yml`, and PEM-secret `payloads.yml`.
 - Version v1.7.6: `versionCode 15`, `versionName 1.7.6`.
-- Version v1.7.7: `versionCode 16`, `versionName 1.7.7` (adds the opt-in
-  experimental 3.3.1 KDP provider above; default provider unchanged).
+- Version v1.7.8: `versionCode 17`, `versionName 1.7.8` (adds the opt-in
+  experimental SukiSU-Nova v3.0.0 Samsung KDP provider).
+- Version v1.7.7: `versionCode 16`, `versionName 1.7.7` (added the opt-in
+  experimental 3.3.1 KDP provider; default provider unchanged).
 
 ## Backups and rollback
 

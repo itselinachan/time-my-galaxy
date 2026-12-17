@@ -14,6 +14,7 @@ final class Provider {
     static final String NEXT_ID = "kernelsu-next";
     static final String SAMSUNG_ID = "kernelsu-samsung";
     static final String KSU331_ID = "kernelsu-331";
+    static final String SUKISU_ID = "sukisu-nova";
 
     final String id;
     final String label;
@@ -79,6 +80,20 @@ final class Provider {
             13_637_206L);
 
     /**
+     * SukiSU-Nova v3.0.0 built from upstream source with the Samsung
+     * KDP/RKP/DEFEX/no-patch-text patch. It uses its own manager package, so
+     * selecting it replaces the other managers through ManagerPin.
+     */
+    static final Provider SUKISU = new Provider(
+            SUKISU_ID, "SukiSU-Nova", "com.sukisu.nova", 35000L, "v3.0.0", "3.0.0",
+            "ksud-nova", "--allow-shell",
+            "SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk",
+            "https://github.com/SukiSU-Nova/SukiSU-Nova/releases/download/v3.0.0/"
+                    + "SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk",
+            "1202adb835a64d8b3df703da7884a2966f8728c131cffb29fb5f48d31d81ac85",
+            12_016_450L);
+
+    /**
      * diabl0w's Samsung fork. Same package id as stock KernelSU, so the two
      * replace each other; it is the manager DirtyFrag requires on Samsung
      * because it is the one that ships a libksud.so for these kernels.
@@ -101,6 +116,9 @@ final class Provider {
         }
         if (KSU331_ID.equals(id)) {
             return KSU331;
+        }
+        if (SUKISU_ID.equals(id)) {
+            return SUKISU;
         }
         return LEGACY;
     }
@@ -126,5 +144,9 @@ final class Provider {
 
     boolean isKsu331() {
         return KSU331_ID.equals(id);
+    }
+
+    boolean isSukisu() {
+        return SUKISU_ID.equals(id);
     }
 }
