@@ -11,7 +11,9 @@ initial fork build (`deb806470`, preserved on branch `attempt/ksu-v3.3.2`)
 hard-locks the whole phone when **Root / Start exploit** is tapped. Release
 **v1.7.9** keeps the default on the proven Samsung-patched v3.2.5 helpers and
 adds an opt-in, experimental Samsung-patched v3.3.2 KDP provider; it never uses
-the stock v3.3.2 LKM.
+the stock v3.3.2 LKM. **v1.7.10** keeps that provider opt-in and adds helper
+late-load diagnostics plus a 120 s wait for slow synchronous late-load stages;
+the default remains v3.2.5.
 
 Cause: the fork's original legacy helpers were Samsung-patched KernelSU builds
 (6.1 helpers are v3.2.5 with a custom `--ephemeral` flag that skips
@@ -189,6 +191,39 @@ from the repo/payloads entirely, revert the v1.7.9 commit, delete
 `payloads/ksud-332-6.1.162-android14-11`, and push a `payloads:` commit (or
 revert to backup branch `backup/pre-ksu-332-provider`).
 
+## Experimental KernelSU v3.3.2 late-load diagnostics (v1.7.10)
+
+Release **v1.7.10** keeps the default on v3.2.5 and the v3.3.2 provider opt-in,
+but addresses the first SM-A556E v3.3.2 run stalling after helper
+`bind mounted`: the patched v3.3.2 `late-load` runs synchronously and its stage
+scripts share a 35 s deadline, while the helper only polled `wr_load.log` for
+30 s and `wr_install_daemon()` only runs after `late_rc=` appears. The helper
+now:
+
+- polls up to 120 s (tail 16 KiB of `wr_load.log`), keeping the app's 6 minute
+  supervision limit;
+- records helper start, late-load start and late-load return uptime values;
+- starts a `KernelSU:V` logcat follower and `dmesg -w` follower before the
+  module load, writing `/data/local/tmp/wr/ksu_logcat.txt` and
+  `/data/local/tmp/wr/ksu_kmsg_live.txt`; both are stopped when the outer helper
+  returns.
+
+Diagnostics export now pulls those two files whole and appends runtime state:
+`/proc/uptime`, `/proc/modules`, `ps -A`, `logcat -d -b all -s KernelSU:V`,
+`dmesg`, `/data/adb` and module script listings. Shell reads are tried first
+and root is used only when live root exists and the shell read errors or is
+refused. No default provider or manager pin changes.
+
+Risk and rollback for v1.7.10: this only changes the app/helper and diagnostics;
+a failed v3.3.2 load can still freeze or panic the phone, so keep Power +
+Volume Down (~10 s) ready. The pre-change state is preserved on backup branch
+`backup/pre-ksu-332-diagnostics` at commit
+`20afb5b8a10b4db6064ef7c65fd7c31e59afd748` (release v1.7.9). To roll back, switch
+the provider back to v3.2.5 and run again (ManagerPin reinstalls 32525), or
+reinstall the v1.7.9 APK; to restore the previous helper payload bundle,
+re-run the Payloads workflow on `20afb5b`. The experimental v3.3.2 provider
+itself is still not device-verified on SM-A376B or SM-A556E.
+
 ## Experimental SukiSU-Nova v3.0.0 KDP provider (opt-in, v1.7.8)
 
 Release **v1.7.8** adds an opt-in `sukisu-nova` provider for payloads whose
@@ -333,6 +368,9 @@ Fork-only changes kept in v1.7.6:
   experimental SukiSU-Nova v3.0.0 Samsung KDP provider).
 - Version v1.7.9: `versionCode 18`, `versionName 1.7.9` (adds the opt-in
   experimental Samsung-patched KernelSU v3.3.2 KDP provider; default unchanged).
+- Version v1.7.10: `versionCode 19`, `versionName 1.7.10` (extends the helper
+  late-load wait to 120 s and adds pre-load logcat/dmesg plus runtime-state
+  diagnostics; default provider and pins unchanged).
 - Version v1.7.7: `versionCode 16`, `versionName 1.7.7` (added the opt-in
   experimental 3.3.1 KDP provider; default provider unchanged).
 
@@ -363,6 +401,12 @@ Backups created before adding the experimental v3.3.2 provider:
 - local branch `backup/pre-ksu-332-provider` at `ccebc6a` (pre-3.3.2 `main`)
 - bundle `/storage/emulated/0/Project11/backup/time-my-galaxy-nova/pre-ksu-332-provider.bundle`
   (SHA-256 `e861ef20a738cfeb21ddb83c336d35971dc43380f896973a008dc62cf66617d1`).
+
+Backups created before v1.7.10 helper diagnostics:
+
+- branch `backup/pre-ksu-332-diagnostics` at `20afb5b` (v1.7.9 `main`)
+- bundle `/storage/emulated/0/Project11/backup/time-my-galaxy-nova/pre-ksu-332-diagnostics.bundle`
+  (SHA-256 `46f82d2a42372f5ade912fdbca4fc92adc12b274caef5509f356af9da6563053`).
 
 Rollback of the fork itself: revert the v1.7.6 commit on `main` or restore the
 pre-upgrade tree from `backup/pre-ksu-v3.3.2` / the bundle above. The original

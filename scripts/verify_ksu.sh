@@ -158,6 +158,15 @@ grep -qF 'sukisu-nova) PKG=' exploit/src/wroot_stage.c
 grep -qF 'WR_NOVA_PKG' exploit/src/wroot_stage.c
 grep -qF 'late-load --ephemeral --allow-shell' exploit/src/wr_timerfd.c
 
+# Expect the helper to wait out the 35s late-load stage deadline and keep
+# diagnostics from before the module loads.
+grep -qF 'for (int i = 0; i < 1200; i++)' exploit/src/wroot_stage.c
+grep -qF 'ksu_logcat.txt' exploit/src/wroot_stage.c
+grep -qF 'ksu_kmsg_live.txt' exploit/src/wroot_stage.c
+grep -qF "KernelSU:V" exploit/src/wroot_stage.c
+grep -qF 'ksu_kmsg_live.txt' app/src/main/java/dev/lukag/timemygalaxy/Diagnostics.java
+grep -qF "logcat -d -b all -v threadtime -s 'KernelSU:V'" app/src/main/java/dev/lukag/timemygalaxy/Diagnostics.java
+
 # The fork's certificate signs the payload channel and must be X.509 RSA.
 cert="app/src/main/res/raw/payload_signing.pem"
 openssl x509 -in "$cert" -noout -pubkey >/dev/null

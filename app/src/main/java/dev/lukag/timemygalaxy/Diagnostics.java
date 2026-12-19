@@ -20,6 +20,7 @@ final class Diagnostics {
 
     private static final String[] FILES = {
             "run.log", "wr_load.log", "wr_exec.log", "wr_load.sh",
+            "ksu_logcat.txt", "ksu_kmsg_live.txt",
     };
 
     private Diagnostics() {
@@ -43,6 +44,27 @@ final class Diagnostics {
 
         out.append("\n== /data/local/tmp/ksu_stage.sh ==\n");
         out.append(read("cat /data/local/tmp/ksu_stage.sh 2>&1", root)).append('\n');
+
+        out.append("\n== runtime state ==\n");
+        out.append("--- uptime ---\n");
+        out.append(read("cat /proc/uptime 2>&1", root)).append('\n');
+        out.append("--- /proc/modules ---\n");
+        out.append(read("cat /proc/modules 2>&1", root)).append('\n');
+        out.append("--- ps -A ---\n");
+        out.append(read("ps -A 2>&1", root)).append('\n');
+        out.append("--- logcat KernelSU ---\n");
+        out.append(read("logcat -d -b all -v threadtime -s 'KernelSU:V' 2>&1",
+                root)).append('\n');
+        out.append("--- dmesg ---\n");
+        out.append(read("dmesg 2>&1", root)).append('\n');
+        out.append("--- /data/adb ---\n");
+        out.append(read("ls -lZ /data/adb /data/adb/ksu /data/adb/modules 2>&1",
+                root)).append('\n');
+        out.append("--- late-load scripts ---\n");
+        out.append(read("ls -l /data/adb/modules/*/late-load.sh"
+                + " /data/adb/modules/*/post-mount.sh"
+                + " /data/adb/late-load.d/* /data/adb/post-mount.d/* 2>&1",
+                root)).append('\n');
 
         out.append("\n== app session log ==\n");
         out.append(session == null ? "" : session).append('\n');
@@ -68,9 +90,15 @@ final class Diagnostics {
 
     private static String read(String command, boolean root) {
         String out = Shell.capture(command, 60_000L, "/data/local/tmp", null).out;
-        if (root && Shell.isError(out)) {
-            out = Shell.root(command, 90_000L, null);
+        /* dmesg and /proc/modules can refuse the shell but work as root. */
+        if (root && (out == null || Shell.isError(out)
+                || out.contains("Permission denied")
+                || out.contains("Operation not permitted"))) {
+            String rooted = Shell.root(command, 90_000L, null);
+            if (!Shell.isError(rooted)) {
+                out = rooted;
+            }
         }
-        return out;
+        return out == null ? "" : out;
     }
 }

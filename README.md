@@ -111,7 +111,9 @@ flag is set only after a run succeeds on that firmware.
    app's adb shell needs root, and root comes from that run.
 2. Open the app and approve the automatic Shizuku prompt.
 3. Tap **Run exploit**. The app stages the signed payload into
-   `/data/local/tmp/wr` and plants it. Leave the phone idle for 10-60 s.
+   `/data/local/tmp/wr` and plants it. Leave the phone idle for 10-120 s
+   (the helper now waits up to 120 s for slow late-load stages); the app
+   supervises for up to 6 minutes.
 4. Wait for `done`. The app then shows **Root checks** (root, ksud, modules,
    manager) and saves the run to **History** (last 30 runs).
 
@@ -128,8 +130,11 @@ never gates a run. **Restart SystemUI** (root) reloads the interface.
 **Soft reboot** runs `ksud soft-reboot`: the kernel stays up and root stays
 loaded.
 
-**Export diagnostics** writes every `/data/local/tmp/wr` log and the session
-log to one uncapped file and opens the share sheet, without needing root.
+**Export diagnostics** writes every `/data/local/tmp/wr` log (including the
+helper's pre-load KernelSU logcat and live dmesg captures), the session log,
+and runtime state (uptime, `/proc/modules`, process list, KernelSU logcat,
+dmesg and `/data/adb` listing) to one uncapped file and opens the share sheet,
+without needing root.
 
 **Repair manager** pins the hash-checked manager for the selected provider
 without touching `/data/adb`; switching provider swaps managers on the next
@@ -234,7 +239,10 @@ an issue and state the problem clearly, including the device model, firmware
 build, and the diagnostics file.
 
 Attach the exported file to the issue. It contains every log from
-`/data/local/tmp/wr` plus the app session log.
+`/data/local/tmp/wr` (including live KernelSU logcat and dmesg captures made
+before the module loads) plus runtime state and the app session log. For an
+opt-in v3.3.1/v3.3.2/SukiSU-Nova run, export diagnostics before rebooting if
+the phone is still responsive.
 
 ## Porting
 
