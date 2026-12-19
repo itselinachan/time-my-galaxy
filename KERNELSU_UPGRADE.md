@@ -94,8 +94,9 @@ revert to backup branch `backup/pre-ksu-331-provider` at `1baee10`).
 ## Experimental KernelSU v3.3.2 KDP provider (opt-in, v1.7.9)
 
 Release **v1.7.9** adds an opt-in `kernelsu-332` provider for payloads whose
-kernel release is `6.1.162-android14-11` (all three SM-A376B builds carry the
-helper). The default provider remains the proven Samsung-patched v3.2.5.
+kernel release is `6.1.162-android14-11` (the `A376BXXS6BZJ1`,
+`A376BXXS7BZK1` and `A376BXXU5BZI6` SM-A376B builds carry the helper). The
+default provider remains the proven Samsung-patched v3.2.5.
 Switching to 3.3.2 requires an explicit confirmation dialog on Tools, pins the
 official KernelSU v3.3.2 manager (versionCode 32767, UAPI 7) and stages
 `ksud-332` with late-load arguments `--ephemeral --allow-shell`. The 3.3.2
@@ -164,6 +165,13 @@ Checks performed on the built artifacts:
 - `scripts/verify_ksu.sh` pins the built helper SHA-256 and checks helper
   strings plus Provider, ManagerPin, PayloadChannel, CustomPayload,
   `page_tools.xml` and `wroot_stage` integration.
+- Payload channel rebuild (workflow run
+  [`50471539093`](https://github.com/itselinachan/time-my-galaxy/actions/runs/50471539093))
+  updated the signed `payloads` release: manifests for those three SM-A376B
+  builds advertise `['kernelsu', 'kernelsu-next', 'kernelsu-331',
+  'kernelsu-332', 'sukisu-nova']`, carry `ksud-332` with the SHA-256 above,
+  have valid RSA signatures, and their payload archives contain `ksud-332`
+  byte-for-byte; the signed index signature also verifies.
 
 Official manager pin for this provider (`Provider.KSU332`):
 
