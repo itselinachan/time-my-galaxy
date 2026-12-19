@@ -1,0 +1,49 @@
+KernelSU v3.3.2 Samsung KDP/RKP/DEFEX experimental build
+=======================================================
+
+Upstream KernelSU:
+
+  Project:  https://github.com/tiann/KernelSU
+  Tag:      v3.3.2
+  Commit:   fdd2012b811825045f757d6dc502707558f140f7
+  License:  GNU General Public License v3.0 (see LICENSE in this directory)
+
+Samsung KDP/RKP/DEFEX and no-patch-text patch:
+
+  Project:  https://github.com/deancyl/s9180-RootMyGalaxy-MemTonic
+  Path:     patch/KernelSU-v3.3.2-samsung-kdp-rkp-defex.patch
+  License:  GNU General Public License v3.0
+  Size:     38815 bytes
+  SHA-256:  63913c047a451a2918dc75bf6d1100def26a002299a67ad92ce3cfa37f642b7b
+
+  The patch adds Samsung KDP credential handling, DEFEX synchronization,
+  RKP-safe kprobe/kretprobe fallback hooks, no-patch-text mode for Exynos EL2,
+  and Samsung-safe `ksud late-load --ephemeral` daemon staging.
+
+Soft-reboot module-effective patch:
+
+  Source:   tools/ksu-331/patches/0002-soft-reboot-module-effective.patch
+            (from NanoTurtle1145/root-my-s24)
+  Size:     2950 bytes
+  SHA-256:  5bb33c55c0ba062db7d27492cbdc8a59ba2770ca22a8df27d3114a0b6d3619a9
+
+Official KernelSU v3.3.2 release assets pinned by the provider:
+
+  KernelSU_v3.3.2_32767-release.apk (manager)
+    Size:     14877611 bytes
+    SHA-256:  6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790
+
+  The official upstream lkm-aarch64-android14-6.1_kernelsu.ko is stock and is
+  NOT used: it lacks Samsung KDP/RKP/DEFEX and no-patch-text handling.
+
+The build workflow is .github/workflows/ksu-332.yml. It compiles the LKM from
+the pinned v3.3.2 source plus the patches with DDK
+ghcr.io/ylarod/ddk-min:android14-6.1-20260313, CONFIG_KSU=m,
+CONFIG_KSU_SAMSUNG_KDP=y, CONFIG_KSU_SAMSUNG_RKP=y,
+CONFIG_KSU_SAMSUNG_DEFEX=y, CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y, vermagic
+6.1.162-android14-11 and GKI module_layout CRC 0xea759d7f. It embeds the
+stripped LKM into a self-built ksud and stores the resulting binary in
+payloads/ksud-332-6.1.162-android14-11.
+
+This provider is experimental and opt-in. It has not been verified on SM-A376B
+hardware yet.
