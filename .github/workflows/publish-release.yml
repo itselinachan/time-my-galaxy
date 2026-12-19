@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v1.7.10)"
+        description: "Release tag (e.g. v1.7.11)"
         required: true
-        default: "v1.7.10"
+        default: "v1.7.11"
 
 permissions:
   contents: write
@@ -102,7 +102,9 @@ jobs:
           body: |
             Time-My-Galaxy debug build. The default legacy KernelSU provider stays on the original Samsung-patched v3.2.5 helpers (upstream tiann/KernelSU v3.3.2's stock LKM hard-froze Samsung devices during late-load because it lacks KDP/RKP/DEFEX and no-patch-text handling). The opt-in, experimental Samsung KDP KernelSU v3.3.2 provider for `6.1.162-android14-11` payloads remains available, along with the opt-in experimental Samsung KDP KernelSU v3.3.1 and SukiSU-Nova v3.0.0 providers. v1.7.10 extends the helper's wait for synchronous late-load work from 30 s to 120 s (the stage deadline is 35 s), records helper/late-load uptime markers, captures KernelSU logcat and live dmesg from before the module loads, and exports those files plus uptime, `/proc/modules`, process list, KernelSU logcat, dmesg and `/data/adb` state in diagnostics.
 
-            - `${{ env.ASSET }}` — debug-signed app (versionName 1.7.10, versionCode 19). Payload bundles are fetched from this fork's signed `payloads` release and signed with the fork's rotated payload certificate.
+            v1.7.11 keeps the v1.7.10 diagnostics and makes the wroot bring-up more robust: the marker page is freshly mapped for every trace window so the page-fault event must be the marker allocation, and if the wroot pipe bootstrap still misses the helper automatically tries the legacy KRW route instead of parking immediately (set `TK_KRW=0` or `TK_NO_KRW_FALLBACK=1` to disable the fallback).
+
+            - `${{ env.ASSET }}` — debug-signed app (versionName 1.7.11, versionCode 20). Payload bundles are fetched from this fork's signed `payloads` release and signed with the fork's rotated payload certificate.
             - `SHA256SUMS.txt` — SHA-256 for the APK.
 
             KernelSU manager pins: default v3.2.5 (`me.weishu.kernelsu`, versionCode 32525), `KernelSU_v3.2.5_32525-release.apk` — sha256 `1417081413bf7ab1de8e440ecbcb62685037c8f28f048f0f8b79e305b31ab916` (9,083,665 B); experimental v3.3.1 (`me.weishu.kernelsu`, versionCode 32680), `KernelSU_v3.3.1_32680-release.apk` — sha256 `b4a059ace71de2fa65cc7f12b1c58d55fc23ab25e057ee4230ce779742abe450` (13,637,206 B); experimental v3.3.2 (`me.weishu.kernelsu`, versionCode 32767, UAPI 7), `KernelSU_v3.3.2_32767-release.apk` — sha256 `6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790` (14,877,611 B); experimental SukiSU-Nova v3.0.0 (`com.sukisu.nova`, versionCode 35000), `SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk` — sha256 `1202adb835a64d8b3df703da7884a2966f8728c131cffb29fb5f48d31d81ac85` (12,016,450 B).

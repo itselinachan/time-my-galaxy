@@ -167,6 +167,11 @@ grep -qF "KernelSU:V" exploit/src/wroot_stage.c
 grep -qF 'ksu_kmsg_live.txt' app/src/main/java/dev/lukag/timemygalaxy/Diagnostics.java
 grep -qF "logcat -d -b all -v threadtime -s 'KernelSU:V'" app/src/main/java/dev/lukag/timemygalaxy/Diagnostics.java
 
+# v1.7.11: fresh marker mapping per trace window and automatic KRW fallback.
+grep -qF 'wr_mark_reset' exploit/src/wroot_stage.c
+grep -qF 'pipe bootstrap missed; trying the legacy krw route' exploit/src/wr_timerfd.c
+grep -qF 'TK_NO_KRW_FALLBACK' exploit/src/wr_timerfd.c
+
 # The fork's certificate signs the payload channel and must be X.509 RSA.
 cert="app/src/main/res/raw/payload_signing.pem"
 openssl x509 -in "$cert" -noout -pubkey >/dev/null

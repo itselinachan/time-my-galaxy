@@ -224,6 +224,40 @@ reinstall the v1.7.9 APK; to restore the previous helper payload bundle,
 re-run the Payloads workflow on `20afb5b`. The experimental v3.3.2 provider
 itself is still not device-verified on SM-A376B or SM-A556E.
 
+## Wroot marker and KRW fallback (v1.7.11)
+
+The first SM-A556E v1.7.10 run on payload rev 14 got past staging and
+`discover_page_types`, then failed at the wroot pipe bootstrap with
+`[-] wroot: no candidate returned the marker magic` and
+`pipe bootstrap failed; nothing planted ... -- parking without reap`.
+That happens before `wr_stage` and before the helper or `ksud late-load` is
+ever launched, so it is not the v3.3.2 late-load hang. The trace showed a
+single marker-window candidate whose page read back stale log text instead of
+the marker magic, which means the `madvise(DONTNEED)`/store sequence had not
+necessarily faulted the marker page inside the window.
+
+v1.7.11 changes the wroot bring-up in two ways:
+
+- `wr_mark_reset()` allocates a fresh marker mapping for each trace attempt,
+  pre-touches the PTE/data page, releases only the data page, and then traces
+  the marker store. The scan should therefore see the marker allocation as
+  the sole order-0 page fault in that window.
+- if the pipe bootstrap still fails, the payload no longer parks immediately:
+  it logs `pipe bootstrap missed; trying the legacy krw route` and runs the
+  existing KRW/ashmem route. `TK_KRW=0` or `TK_NO_KRW_FALLBACK=1` disables the
+  automatic fallback; `TK_KRW=1` still forces KRW directly.
+
+This changes only the exploit/helper and app version; the default v3.2.5
+provider, manager pins, and opt-in v3.3.2 LKM are unchanged. Risk and rollback:
+a failed plant can leave held zombie nodes, so reboot before retrying after a
+parked run and keep Power + Volume Down (~10 s) ready for a frozen load. To
+roll back, switch the provider to v3.2.5, reinstall the v1.7.10 APK, and
+restore the pre-v1.7.11 payload bundle from backup branch `backup/pre-v1.7.11`
+at `26f929030a432060696e5c11f65e8f0398e8356a` (or republish Payloads from that
+commit). The bundle is at
+`/storage/emulated/0/Project11/backup/time-my-galaxy-nova/pre-v1.7.11.bundle`
+SHA-256 `abf3e9bef8530598145bd2985f8648d8e9067769f1f5ecaf243a186f5aeed0d1`.
+
 ## Experimental SukiSU-Nova v3.0.0 KDP provider (opt-in, v1.7.8)
 
 Release **v1.7.8** adds an opt-in `sukisu-nova` provider for payloads whose
@@ -371,6 +405,9 @@ Fork-only changes kept in v1.7.6:
 - Version v1.7.10: `versionCode 19`, `versionName 1.7.10` (extends the helper
   late-load wait to 120 s and adds pre-load logcat/dmesg plus runtime-state
   diagnostics; default provider and pins unchanged).
+- Version v1.7.11: `versionCode 20`, `versionName 1.7.11` (fresh marker mapping
+  for the wroot trace window and automatic fallback to the legacy KRW route
+  when the pipe bootstrap misses; default provider and pins unchanged).
 - Version v1.7.7: `versionCode 16`, `versionName 1.7.7` (added the opt-in
   experimental 3.3.1 KDP provider; default provider unchanged).
 
@@ -407,6 +444,12 @@ Backups created before v1.7.10 helper diagnostics:
 - branch `backup/pre-ksu-332-diagnostics` at `20afb5b` (v1.7.9 `main`)
 - bundle `/storage/emulated/0/Project11/backup/time-my-galaxy-nova/pre-ksu-332-diagnostics.bundle`
   (SHA-256 `46f82d2a42372f5ade912fdbca4fc92adc12b274caef5509f356af9da6563053`).
+
+Backups created before v1.7.11 wroot/KRW fallback changes:
+
+- branch `backup/pre-v1.7.11` at `26f9290` (v1.7.10 `main`)
+- bundle `/storage/emulated/0/Project11/backup/time-my-galaxy-nova/pre-v1.7.11.bundle`
+  (SHA-256 `abf3e9bef8530598145bd2985f8648d8e9067769f1f5ecaf243a186f5aeed0d1`).
 
 Rollback of the fork itself: revert the v1.7.6 commit on `main` or restore the
 pre-upgrade tree from `backup/pre-ksu-v3.3.2` / the bundle above. The original

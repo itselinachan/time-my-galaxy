@@ -294,8 +294,10 @@ Samsung KDP/RKP/DEFEX and no-patch-text support. That attempt is preserved on
 the `attempt/ksu-v3.3.2` branch. Experimental, opt-in providers for patched
 KernelSU v3.3.1, patched KernelSU v3.3.2 (with its own Samsung-safe
 `--ephemeral` late-load mode) and SukiSU-Nova v3.0.0 are available for
-`6.1.162-android14-11` payloads; provenance, verification and rollback details
-are in [KERNELSU_UPGRADE.md](KERNELSU_UPGRADE.md).
+`6.1.162-android14-11` payloads; v1.7.11 also makes the wroot marker trace
+fault reliably and falls back to the legacy KRW route if the pipe bootstrap
+misses. Provenance, verification and rollback details are in
+[KERNELSU_UPGRADE.md](KERNELSU_UPGRADE.md).
 
 ## License
 
