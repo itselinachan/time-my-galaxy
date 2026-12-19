@@ -65,7 +65,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Default: KernelSU v3.2.5 · Next: KernelSU-Next v3.4.2 · 3.3.1 / SukiSU-Nova 3.0.0 KDP experimental" />
+                    android:text="Default: KernelSU v3.2.5 · Next: KernelSU-Next v3.4.2 · 3.3.1 / 3.3.2 / SukiSU-Nova 3.0.0 KDP experimental" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -93,6 +93,33 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="3.3.1 needs a payload built with ksud-331 (kernel 6.1.162-android14-11). Experimental: keep a hard-reboot path ready." />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/TmgBody"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="KernelSU 3.3.2 KDP (experimental)" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/provider332Switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/TmgSmall"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="3.3.2 needs a payload built with ksud-332 (kernel 6.1.162-android14-11). Experimental: keep a hard-reboot path ready." />
 
                 <LinearLayout
                     android:layout_width="match_parent"

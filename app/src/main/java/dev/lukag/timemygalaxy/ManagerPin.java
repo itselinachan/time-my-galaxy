@@ -159,7 +159,7 @@ final class ManagerPin {
      */
     private static void removeOther(Provider provider, Shell shell, Log log) {
         Provider[] all = {Provider.LEGACY, Provider.NEXT, Provider.KSU331,
-                Provider.SUKISU, Provider.SAMSUNG};
+                Provider.KSU332, Provider.SUKISU, Provider.SAMSUNG};
         for (Provider other : all) {
             // The Samsung fork shares its package with stock KernelSU, so it is
             // already gone when this ran: the install above replaced it.

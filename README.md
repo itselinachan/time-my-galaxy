@@ -7,7 +7,8 @@ Payloads are keyed by the Samsung PDA string from
 The exploit runs as the Android shell user (uid 2000) and loads the selected
 provider, Samsung-patched KernelSU 3.2.5 (`me.weishu.kernelsu`, UAPI 2),
 KernelSU-Next 3.4.2 (`com.rifsxd.ksunext`), or the opt-in experimental
-Samsung KDP KernelSU 3.3.1 (`me.weishu.kernelsu`, UAPI 5) or SukiSU-Nova
+Samsung KDP KernelSU 3.3.1 (`me.weishu.kernelsu`, UAPI 5),
+KernelSU 3.3.2 (`me.weishu.kernelsu`, UAPI 7) or SukiSU-Nova
 3.0.0 (`com.sukisu.nova`, UAPI 6). It never runs inside
 the app sandbox. The shell comes
 from the app's own adb port when that is set up, and from Shizuku otherwise, so
@@ -27,12 +28,14 @@ has three pages: Exploit, Tools, and History.
 - `payloads/ksud-next-<release>` KernelSU-Next 3.4.2 helper per kernel release
 - `payloads/ksud-331-<release>` experimental Samsung KDP KernelSU 3.3.1 helper
   (currently only `6.1.162-android14-11`)
+- `payloads/ksud-332-<release>` experimental Samsung KDP KernelSU 3.3.2 helper
+  (currently only `6.1.162-android14-11`)
 - `payloads/ksud-nova-<release>` experimental Samsung KDP SukiSU-Nova 3.0.0
   helper (currently only `6.1.162-android14-11`)
 - `exploit/` payload sources and build script
-- `tools/` firmware porting and packing scripts, including `tools/ksu-331/` and
-  `tools/sukisu-nova/` for the experimental 3.3.1 and SukiSU-Nova source
-  patches and build provenance
+- `tools/` firmware porting and packing scripts, including `tools/ksu-331/`,
+  `tools/ksu-332/` and `tools/sukisu-nova/` for the experimental 3.3.1, 3.3.2
+  and SukiSU-Nova source patches and build provenance
 
 ## Build
 
@@ -83,14 +86,16 @@ Each build has a porter-generated `payloads/<BUILD>/profile.json`, and its
 kernel release needs a `payloads/ksud-<release>` helper. A
 `payloads/ksud-next-<release>` helper adds the KernelSU-Next provider to the
 same release. A `payloads/ksud-331-<release>` helper adds the experimental
-KernelSU 3.3.1 KDP provider to that release, and a
-`payloads/ksud-nova-<release>` helper adds the experimental SukiSU-Nova 3.0.0
-KDP provider. The packer keys all helpers by
+KernelSU 3.3.1 KDP provider to that release, a
+`payloads/ksud-332-<release>` helper adds the experimental KernelSU 3.3.2 KDP
+provider, and a `payloads/ksud-nova-<release>` helper adds the experimental
+SukiSU-Nova 3.0.0 KDP provider. The packer keys all helpers by
 kernel release, so one file covers every build with the same kernel. The legacy helper is a Samsung-patched
 KernelSU build that embeds the LKM for its target release and keeps live text
 patching disabled on Exynos EL2. It stays on the v3.2.5 base because upstream
 v3.3.2 ships a stock LKM without Samsung KDP/RKP/DEFEX handling, which hard-locks
-the device during late-load. The app downloads only
+the device during late-load; the opt-in `ksud-332` helper instead uses the
+Samsung-patched v3.3.2 source from `tools/ksu-332/`. The app downloads only
 the manifest and bundle for the running build, verifies the signature and file
 hashes, and stores them in app-private storage. If the server is unreachable,
 the last saved bundle is verified again and used, so the first run needs
@@ -137,19 +142,25 @@ again before each attempt. It needs root, changes only that byte, and is an
 undocumented Samsung interface: it may not work everywhere and does not unlock
 the bootloader.
 
-**KernelSU-Next**, **KernelSU 3.3.1 KDP (experimental)** and **SukiSU-Nova
+**KernelSU-Next**, **KernelSU 3.3.1 KDP (experimental)**,
+**KernelSU 3.3.2 KDP (experimental)** and **SukiSU-Nova
 3.0.0 KDP (experimental)** on Tools select the provider: the choice decides
 which `ksud` is staged, the late-load arguments, and which manager is pinned.
-Each switch is offered only when the bundle carries `ksud-next`, `ksud-331` or
-`ksud-nova`. Switching back to the default v3.2.5 provider is always available
-and restores the v3.2.5 manager on the next run. Only one manager is kept:
-selecting a provider removes the managers of the other packages.
+Each switch is offered only when the bundle carries `ksud-next`, `ksud-331`,
+`ksud-332` or `ksud-nova`. Switching back to the default v3.2.5 provider is
+always available and restores the v3.2.5 manager on the next run. Only one
+manager is kept: selecting a provider removes the managers of the other
+packages.
 
-The 3.3.1 KDP option is opt-in and unverified on SM-A376B hardware. It pins
-the official KernelSU v3.3.1 manager (versionCode 32680) and loads a
-self-built v3.3.1 LKM with Samsung KDP/RKP/DEFEX handling and live text
-patching disabled, built by `.github/workflows/ksu-331.yml` from the patches
-in `tools/ksu-331/`.
+The 3.3.1 and 3.3.2 KDP options are opt-in and unverified on SM-A376B
+hardware. The 3.3.1 option pins the official KernelSU v3.3.1 manager
+(versionCode 32680) and loads a self-built v3.3.1 LKM with Samsung
+KDP/RKP/DEFEX handling and live text patching disabled, built by
+`.github/workflows/ksu-331.yml` from the patches in `tools/ksu-331/`. The 3.3.2
+option pins the official KernelSU v3.3.2 manager (versionCode 32767, UAPI 7)
+and loads a self-built v3.3.2 LKM with the same Samsung KDP/RKP/DEFEX and
+no-patch-text handling, built by `.github/workflows/ksu-332.yml` from the
+patches in `tools/ksu-332/`.
 
 The SukiSU-Nova 3.0.0 KDP option is also opt-in and unverified on SM-A376B
 hardware. It pins the official SukiSU-Nova v3.0.0 manager (versionCode 35000,
@@ -159,15 +170,16 @@ Samsung KDP/RKP/DEFEX handling and live text patching disabled, built by
 Switching to it replaces the installed KernelSU/KernelSU-Next manager; switching
 back to v3.2.5 reinstalls the v3.2.5 manager and removes `com.sukisu.nova`.
 
-A failed experimental 3.3.1 or SukiSU-Nova load can freeze or panic the phone;
-keep Power + Volume Down (~10 s) ready. The default v3.2.5 provider is
+A failed experimental 3.3.1, 3.3.2 or SukiSU-Nova load can freeze or panic the
+phone; keep Power + Volume Down (~10 s) ready. The default v3.2.5 provider is
 untouched unless you choose one of them.
 
 **Load custom zip** runs a bundle you supply, once. It holds `wr_timerfd`,
-`wr_exec`, one of `ksud` / `ksud-next` / `ksud-331` / `ksud-nova`, optionally
-`profile.json` and `tmg.json` (`{"build": "...", "flavor": "kernelsu" |
-"kernelsu-next" | "kernelsu-331" | "sukisu-nova"}`), is checked for structure
-and hashes, and is deleted after the run.
+`wr_exec`, one of `ksud` / `ksud-next` / `ksud-331` / `ksud-332` /
+`ksud-nova`, optionally `profile.json` and `tmg.json` (`{"build": "...",
+"flavor": "kernelsu" | "kernelsu-next" | "kernelsu-331" | "kernelsu-332" |
+"sukisu-nova"}`), is checked for structure and hashes, and is deleted after
+the run.
 
 **Supported builds** lists the signed index, marks verified, untested and
 current builds, and falls back to the running build offline; tap a row to copy
@@ -271,9 +283,11 @@ RSA certificate. The default legacy KernelSU provider remains the
 Samsung-patched v3.2.5 build: a test upgrade to upstream tiann/KernelSU v3.3.2
 hard-froze the device during late-load because the stock v3.3.2 LKM lacks
 Samsung KDP/RKP/DEFEX and no-patch-text support. That attempt is preserved on
-the `attempt/ksu-v3.3.2` branch. An experimental, opt-in v3.3.1 KDP provider is
-now available for `6.1.162-android14-11` payloads; provenance, verification and
-rollback details are in [KERNELSU_UPGRADE.md](KERNELSU_UPGRADE.md).
+the `attempt/ksu-v3.3.2` branch. Experimental, opt-in providers for patched
+KernelSU v3.3.1, patched KernelSU v3.3.2 (with its own Samsung-safe
+`--ephemeral` late-load mode) and SukiSU-Nova v3.0.0 are available for
+`6.1.162-android14-11` payloads; provenance, verification and rollback details
+are in [KERNELSU_UPGRADE.md](KERNELSU_UPGRADE.md).
 
 ## License
 

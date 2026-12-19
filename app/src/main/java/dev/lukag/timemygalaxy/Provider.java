@@ -14,6 +14,7 @@ final class Provider {
     static final String NEXT_ID = "kernelsu-next";
     static final String SAMSUNG_ID = "kernelsu-samsung";
     static final String KSU331_ID = "kernelsu-331";
+    static final String KSU332_ID = "kernelsu-332";
     static final String SUKISU_ID = "sukisu-nova";
 
     final String id;
@@ -80,6 +81,20 @@ final class Provider {
             13_637_206L);
 
     /**
+     * Experimental Samsung-safe v3.3.2 build. Same manager package as stock
+     * KernelSU, official v3.3.2 APK (versionCode 32767, UAPI 7); the helper
+     * embeds our KDP/RKP/DEFEX/no-patch-text LKM.
+     */
+    static final Provider KSU332 = new Provider(
+            KSU332_ID, "KernelSU 3.3.2 KDP (experimental)", "me.weishu.kernelsu",
+            32767L, "v3.3.2", "3.3.2", "ksud-332", "--ephemeral --allow-shell",
+            "KernelSU_v3.3.2_32767-release.apk",
+            "https://github.com/tiann/KernelSU/releases/download/v3.3.2/"
+                    + "KernelSU_v3.3.2_32767-release.apk",
+            "6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790",
+            14_877_611L);
+
+    /**
      * SukiSU-Nova v3.0.0 built from upstream source with the Samsung
      * KDP/RKP/DEFEX/no-patch-text patch. It uses its own manager package, so
      * selecting it replaces the other managers through ManagerPin.
@@ -117,6 +132,9 @@ final class Provider {
         if (KSU331_ID.equals(id)) {
             return KSU331;
         }
+        if (KSU332_ID.equals(id)) {
+            return KSU332;
+        }
         if (SUKISU_ID.equals(id)) {
             return SUKISU;
         }
@@ -144,6 +162,10 @@ final class Provider {
 
     boolean isKsu331() {
         return KSU331_ID.equals(id);
+    }
+
+    boolean isKsu332() {
+        return KSU332_ID.equals(id);
     }
 
     boolean isSukisu() {

@@ -122,6 +122,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private MaterialSwitch darkSwitch;
     private MaterialSwitch providerSwitch;
     private MaterialSwitch provider331Switch;
+    private MaterialSwitch provider332Switch;
     private MaterialSwitch providerNovaSwitch;
     private MaterialSwitch modulesSwitch;
     private MaterialSwitch autoSoftRebootSwitch;
@@ -414,6 +415,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         darkSwitch = view.findViewById(R.id.darkSwitch);
         providerSwitch = view.findViewById(R.id.providerSwitch);
         provider331Switch = view.findViewById(R.id.provider331Switch);
+        provider332Switch = view.findViewById(R.id.provider332Switch);
         providerNovaSwitch = view.findViewById(R.id.providerNovaSwitch);
         modulesSwitch = view.findViewById(R.id.modulesSwitch);
         autoSoftRebootSwitch = view.findViewById(R.id.autoSoftRebootSwitch);
@@ -543,6 +545,46 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             }
         });
 
+        provider332Switch.setOnCheckedChangeListener((button, checked) -> {
+            if (providerSync) {
+                return;
+            }
+            if (checked) {
+                Targets.Target current = target;
+                if (current == null || !current.providers.contains(Provider.KSU332_ID)) {
+                    syncProviderSwitches(activeProvider());
+                    showProviderMissing("KernelSU 3.3.2 not in this payload",
+                            "The loaded payload does not carry ksud-332. "
+                                    + "Refresh the payload (tap the build chip) or update "
+                                    + "the app first. This experimental Samsung KDP build "
+                                    + "is currently limited to kernel 6.1.162-android14-11 "
+                                    + "payloads.");
+                    return;
+                }
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle("Use experimental KernelSU 3.3.2 KDP?")
+                        .setMessage("This pins the official KernelSU v3.3.2 manager "
+                                + "(32767, UAPI 7) and loads a self-built v3.3.2 Samsung "
+                                + "KDP/RKP/DEFEX module with live text patching disabled.\n\n"
+                                + "It has not been verified on this device yet. A failed "
+                                + "load can freeze or panic the phone; keep Power + Volume "
+                                + "Down (~10 s) ready for a hard reboot.\n\n"
+                                + "The default v3.2.5 provider stays untouched unless you "
+                                + "choose this one.")
+                        .setNegativeButton("Cancel", (dialog, which) ->
+                                syncProviderSwitches(activeProvider()))
+                        .setPositiveButton("Use 3.3.2 KDP", (dialog, which) ->
+                                chooseProvider(Provider.KSU332))
+                        .setOnCancelListener(dialog ->
+                                syncProviderSwitches(activeProvider()))
+                        .show();
+            } else if (Provider.selected(this) == Provider.KSU332) {
+                chooseProvider(Provider.LEGACY);
+            } else {
+                syncProviderSwitches(activeProvider());
+            }
+        });
+
         providerNovaSwitch.setOnCheckedChangeListener((button, checked) -> {
             if (providerSync) {
                 return;
@@ -607,7 +649,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
 
     private void syncProviderSwitches(Provider selected) {
         if (providerSwitch == null && provider331Switch == null
-                && providerNovaSwitch == null) {
+                && provider332Switch == null && providerNovaSwitch == null) {
             return;
         }
         providerSync = true;
@@ -616,6 +658,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
         if (provider331Switch != null) {
             provider331Switch.setChecked(selected == Provider.KSU331);
+        }
+        if (provider332Switch != null) {
+            provider332Switch.setChecked(selected == Provider.KSU332);
         }
         if (providerNovaSwitch != null) {
             providerNovaSwitch.setChecked(selected == Provider.SUKISU);
@@ -694,6 +739,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
         if (provider331Switch != null) {
             provider331Switch.setEnabled(!busy.get());
+        }
+        if (provider332Switch != null) {
+            provider332Switch.setEnabled(!busy.get());
         }
         if (providerNovaSwitch != null) {
             providerNovaSwitch.setEnabled(!busy.get());

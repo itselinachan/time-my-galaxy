@@ -5,10 +5,13 @@ Fork: `itselinachan/time-my-galaxy`, base `MocLG/Time-My-Galaxy` `main` at
 
 ## Outcome
 
-Upstream tiann/KernelSU **v3.3.2 is not safe on these Samsung devices** and is
-not shipped in the current release. Running the v3.3.2 legacy provider from the
+The stock upstream tiann/KernelSU **v3.3.2 LKM is not safe on these Samsung
+devices** and is not shipped. Running the stock v3.3.2 legacy provider from the
 initial fork build (`deb806470`, preserved on branch `attempt/ksu-v3.3.2`)
-hard-locks the whole phone when **Root / Start exploit** is tapped.
+hard-locks the whole phone when **Root / Start exploit** is tapped. Release
+**v1.7.9** keeps the default on the proven Samsung-patched v3.2.5 helpers and
+adds an opt-in, experimental Samsung-patched v3.3.2 KDP provider; it never uses
+the stock v3.3.2 LKM.
 
 Cause: the fork's original legacy helpers were Samsung-patched KernelSU builds
 (6.1 helpers are v3.2.5 with a custom `--ephemeral` flag that skips
@@ -21,12 +24,12 @@ Samsung EL2/KDP and the device freezes. See the Samsung port notes in
 `KernelSU-Next/KernelSU-Next` commit `b8dafae` ("feat: add Samsung
 KDP/RKP/DEFEX late-load compatibility").
 
-Current fork release **v1.7.6** restores the legacy provider and all
+Release **v1.7.6** restored the default legacy provider and all
 `payloads/ksud-*` helpers to the original Samsung-patched v3.2.5 builds
 (`tiann/KernelSU` manager v3.2.5 pin, `me.weishu.kernelsu`, versionCode 32525,
 UAPI 2). KernelSU-Next 3.4.2 (`com.rifsxd.ksunext`) and the DirtyFrag/Samsung
-fallback are unchanged. The stock v3.3.2 LKM remains blocked: the Samsung
-KDP/RKP/DEFEX/no-patch-text patch is not available for v3.3.2.
+fallback are unchanged. The stock v3.3.2 LKM remains blocked; the opt-in
+`ksud-332` helper uses a separately patched Samsung v3.3.2 source instead.
 
 ## Experimental KernelSU v3.3.1 KDP provider (opt-in, v1.7.7)
 
@@ -87,6 +90,96 @@ ManagerPin reinstalls 32525 and stages the v3.2.5 helper. To remove the option
 from the repo/payloads entirely, revert the v1.7.7 commit and delete
 `payloads/ksud-331-6.1.162-android14-11`, then push a `payloads:` commit (or
 revert to backup branch `backup/pre-ksu-331-provider` at `1baee10`).
+
+## Experimental KernelSU v3.3.2 KDP provider (opt-in, v1.7.9)
+
+Release **v1.7.9** adds an opt-in `kernelsu-332` provider for payloads whose
+kernel release is `6.1.162-android14-11` (all three SM-A376B builds carry the
+helper). The default provider remains the proven Samsung-patched v3.2.5.
+Switching to 3.3.2 requires an explicit confirmation dialog on Tools, pins the
+official KernelSU v3.3.2 manager (versionCode 32767, UAPI 7) and stages
+`ksud-332` with late-load arguments `--ephemeral --allow-shell`. The 3.3.2
+helper's `--ephemeral` mode is its own Samsung-safe late-load path: it skips
+`/data/adb` staging under DEFEX, stays memory-resident, and `wr_install_daemon`
+installs `/data/adb/ksud` after the load through `ksud debug su`. Switching
+back to v3.2.5 reinstalls manager 32525 on the next run.
+
+**Not yet device-verified on SM-A376B.** The upstream patch author reports
+device testing only on SM-S9180 (`S9180ZHS8FZG1`, Android 16 / kernel
+`5.15.189-android13-8-33413713`), not on SM-A376B / Android 14 / 6.1.162.
+
+Source and patches:
+
+- Upstream KernelSU `https://github.com/tiann/KernelSU`, tag `v3.3.2`, commit
+  `fdd2012b811825045f757d6dc502707558f140f7` (GPL-3.0).
+- `tools/ksu-332/patches/0001-samsung-kdp-rkp-defex.patch`, 38,815 B, SHA-256
+  `63913c047a451a2918dc75bf6d1100def26a002299a67ad92ce3cfa37f642b7b`, from
+  `deancyl/s9180-RootMyGalaxy-MemTonic`
+  `patch/KernelSU-v3.3.2-samsung-kdp-rkp-defex.patch` (GPL-3.0). It applies
+  cleanly to tag v3.3.2 and adds Samsung KDP credential handling, DEFEX
+  synchronization, RKP-safe kprobe/kretprobe fallbacks, no-patch-text mode for
+  Exynos EL2, and `ksud late-load --ephemeral` daemon staging.
+- `tools/ksu-332/patches/0002-soft-reboot-module-effective.patch`, 2,950 B,
+  SHA-256 `5bb33c55c0ba062db7d27492cbdc8a59ba2770ca22a8df27d3114a0b6d3619a9`
+  (the patch carried by `tools/ksu-331/` from `NanoTurtle1145/root-my-s24`).
+  It applies cleanly on v3.3.2 plus patch 0001 and keeps `ksud soft-reboot`
+  module-effective under Samsung KDP.
+
+The build workflow is `.github/workflows/ksu-332.yml` (manual dispatch only;
+nothing is published automatically). It compiles the LKM with `CONFIG_KSU=m`,
+`CONFIG_KSU_SAMSUNG_KDP=y`, `CONFIG_KSU_SAMSUNG_RKP=y`,
+`CONFIG_KSU_SAMSUNG_DEFEX=y`, `CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y`, DDK
+`ghcr.io/ylarod/ddk-min:android14-6.1-20260313`, vermagic
+`6.1.162-android14-11`, strips debug info, rewrites `module_layout` CRC to the
+GKI `android14-6.1` value `0xea759d7f`, and embeds the LKM into `ksud`.
+
+Build verification (workflow run
+[`50470880183`](https://github.com/itselinachan/time-my-galaxy/actions/runs/50470880183),
+commit `08dc24af97a366cd437730c2058956cdfe734799`):
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `tools/ksu-332/patches/0001-samsung-kdp-rkp-defex.patch` | 38815 | `63913c047a451a2918dc75bf6d1100def26a002299a67ad92ce3cfa37f642b7b` |
+| `tools/ksu-332/patches/0002-soft-reboot-module-effective.patch` | 2950 | `5bb33c55c0ba062db7d27492cbdc8a59ba2770ca22a8df27d3114a0b6d3619a9` |
+| built `kernelsu.ko` (stripped) | 502216 | `7846078addbc461369ae795b51180806627c429a2e9f6b95aa854816d49b6514` |
+| `payloads/ksud-332-6.1.162-android14-11` | 5527992 | `83a489bf205ed18087eaece8a9e1a226cbc795fc9cf281bbbd5eb697e775ad0e` |
+
+Checks performed on the built artifacts:
+
+- The LKM ELF is AArch64 relocatable, `.modinfo` has vermagic exactly
+  `6.1.162-android14-11 SMP preempt mod_unload modversions aarch64` and
+  `license=GPL`; `__versions` is 64 bytes with only `module_layout` CRC
+  `0xea759d7f`.
+- Samsung symbols are compiled in (`ksu_samsung_kdp_init`,
+  `ksu_samsung_defex_init`, `ksu_samsung_kdp_commit_creds`,
+  `samsung_sucompat_kprobes_registered`, `ksu_patch_text`, etc.);
+  `register_kprobe`/`register_kretprobe` are imported for the RKP fallback;
+  strings include `Samsung KDP credential`, `Samsung DEFEX credential`,
+  `patch_text disabled for this Samsung target` and `KernelSU version 32767`.
+- The raw-deflate rust-embed blob at offset `0x3445e` in `ksud` inflates to
+  exactly the built `kernelsu.ko` (502,216 bytes, same SHA-256).
+- `ksud` reports `3.3.2 (uapi: 7)`, contains `allow-shell`, `ephemeral`, the
+  `ephemeral late-load complete; skipping ksud installation and /data/adb`
+  path, `/data/local/tmp/.ksud-stage`, `soft-reboot` and the unload command.
+- `scripts/verify_ksu.sh` pins the built helper SHA-256 and checks helper
+  strings plus Provider, ManagerPin, PayloadChannel, CustomPayload,
+  `page_tools.xml` and `wroot_stage` integration.
+
+Official manager pin for this provider (`Provider.KSU332`):
+
+- package `me.weishu.kernelsu`, versionCode `32767`, version `v3.3.2`
+- `KernelSU_v3.3.2_32767-release.apk`, 14,877,611 B, sha256
+  `6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790`
+- URL `https://github.com/tiann/KernelSU/releases/download/v3.3.2/KernelSU_v3.3.2_32767-release.apk`
+- late-load args `--ephemeral --allow-shell`
+
+Risk and rollback for v3.3.2: a failed load can panic or freeze the device;
+keep Power + Volume Down (~10 s) ready. To return to the proven setup, open the
+app, switch **KernelSU 3.3.2 KDP** off (select v3.2.5) and run again so
+ManagerPin reinstalls 32525 and stages the v3.2.5 helper. To remove the option
+from the repo/payloads entirely, revert the v1.7.9 commit, delete
+`payloads/ksud-332-6.1.162-android14-11`, and push a `payloads:` commit (or
+revert to backup branch `backup/pre-ksu-332-provider`).
 
 ## Experimental SukiSU-Nova v3.0.0 KDP provider (opt-in, v1.7.8)
 
@@ -167,7 +260,7 @@ commit, delete `payloads/ksud-nova-6.1.162-android14-11`, and push a `payloads:`
 commit (or revert to backup branch `backup/pre-sukisu-nova-provider` at
 `ad99e33`).
 
-## v3.3.2 assets examined (attempt branch, not shipped)
+## Stock v3.3.2 assets examined (stock LKM not shipped)
 
 Source: `https://github.com/tiann/KernelSU`, tag `v3.3.2`, tag commit
 `fdd2012b811825045f757d6dc502707558f140f7` (2026-12-12).
@@ -230,6 +323,8 @@ Fork-only changes kept in v1.7.6:
 - Version v1.7.6: `versionCode 15`, `versionName 1.7.6`.
 - Version v1.7.8: `versionCode 17`, `versionName 1.7.8` (adds the opt-in
   experimental SukiSU-Nova v3.0.0 Samsung KDP provider).
+- Version v1.7.9: `versionCode 18`, `versionName 1.7.9` (adds the opt-in
+  experimental Samsung-patched KernelSU v3.3.2 KDP provider; default unchanged).
 - Version v1.7.7: `versionCode 16`, `versionName 1.7.7` (added the opt-in
   experimental 3.3.1 KDP provider; default provider unchanged).
 
@@ -254,6 +349,12 @@ To inspect the v3.3.2 attempt: GitHub branch `attempt/ksu-v3.3.2` (commit
 `deb806470ede4d7daa9fb59d437f4ebfc398f75d`). Its release
 `v1.7.5-ksu3.3.2` was deleted and its payload release replaced by the v1.7.6
 payload rebuild.
+
+Backups created before adding the experimental v3.3.2 provider:
+
+- local branch `backup/pre-ksu-332-provider` at `ccebc6a` (pre-3.3.2 `main`)
+- bundle `/storage/emulated/0/Project11/backup/time-my-galaxy-nova/pre-ksu-332-provider.bundle`
+  (SHA-256 `e861ef20a738cfeb21ddb83c336d35971dc43380f896973a008dc62cf66617d1`).
 
 Rollback of the fork itself: revert the v1.7.6 commit on `main` or restore the
 pre-upgrade tree from `backup/pre-ksu-v3.3.2` / the bundle above. The original
@@ -289,3 +390,6 @@ openssl dgst -sha256 -verify cert.pub -signature index.json.sig index.json
 | fork release APK `Time-My-Galaxy-1.7.6-debug.apk` | recorded in the release's `SHA256SUMS.txt` |
 | `KernelSU_v3.3.1_32680-release.apk` (experimental v3.3.1 manager pin) | `b4a059ace71de2fa65cc7f12b1c58d55fc23ab25e057ee4230ce779742abe450` |
 | `payloads/ksud-331-6.1.162-android14-11` (experimental Samsung KDP helper) | `f1c316357648e4439e3323c62aa6795c30297075fa5bc25115ab21dfb1a3ba3e` |
+| `KernelSU_v3.3.2_32767-release.apk` (experimental v3.3.2 manager pin) | `6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790` |
+| `payloads/ksud-332-6.1.162-android14-11` (experimental Samsung KDP helper) | `83a489bf205ed18087eaece8a9e1a226cbc795fc9cf281bbbd5eb697e775ad0e` |
+| `payloads/ksud-nova-6.1.162-android14-11` (experimental SukiSU-Nova helper) | `ac398947ffa0d353b96254238d46e1ace312fc02e807d16d22043b9a746444ac` |

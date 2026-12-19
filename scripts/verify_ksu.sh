@@ -6,7 +6,9 @@
 # upstream tiann v3.3.2: the stock v3.3.2 LKM hard-locks Samsung devices on
 # late-load). The opt-in ksud-331-* helper is a self-built v3.3.1 Samsung
 # KDP/RKP/DEFEX/no-patch-text build; see tools/ksu-331/README.md. The opt-in
-# ksud-nova-* helper is a self-built SukiSU-Nova v3.0.0 Samsung
+# ksud-332-* helper is a self-built v3.3.2 Samsung KDP/RKP/DEFEX/no-patch-text
+# build with its own ephemeral late-load mode; see tools/ksu-332/README.md. The
+# opt-in ksud-nova-* helper is a self-built SukiSU-Nova v3.0.0 Samsung
 # KDP/RKP/DEFEX/no-patch-text build; see tools/sukisu-nova/README.md.
 set -euo pipefail
 
@@ -14,6 +16,7 @@ cd "$(dirname "$0")/.."
 
 NEXT_KSUD_SHA256="679504dd4e104dc1a296ed4ec795b5a5f3e808c2bd345a7ecfa201b40f1dca1d"
 KSU331_KSUD_SHA256="f1c316357648e4439e3323c62aa6795c30297075fa5bc25115ab21dfb1a3ba3e"
+KSU332_KSUD_SHA256="83a489bf205ed18087eaece8a9e1a226cbc795fc9cf281bbbd5eb697e775ad0e"
 SUKISU_KSUD_SHA256="ac398947ffa0d353b96254238d46e1ace312fc02e807d16d22043b9a746444ac"
 MANAGER_SHA256="1417081413bf7ab1de8e440ecbcb62685037c8f28f048f0f8b79e305b31ab916"
 MANAGER_BYTES="9083665"
@@ -30,7 +33,8 @@ declare -A LEGACY=(
 )
 
 mapfile -t found < <(find payloads -maxdepth 1 -type f -name 'ksud-*' \
-    ! -name 'ksud-next-*' ! -name 'ksud-331-*' ! -name 'ksud-nova-*' | sort)
+    ! -name 'ksud-next-*' ! -name 'ksud-331-*' ! -name 'ksud-332-*' \
+    ! -name 'ksud-nova-*' | sort)
 if [ "${#found[@]}" -ne "${#LEGACY[@]}" ]; then
     echo "expected ${#LEGACY[@]} legacy ksud helpers, found ${#found[@]}" >&2
     exit 1
@@ -79,6 +83,21 @@ for helper in "${ksu331_helpers[@]}"; do
     fi
 done
 
+# Experimental v3.3.2 Samsung KDP helper. It embeds our KDP/RKP/DEFEX LKM,
+# uses official v3.3.2 UAPI 7 and accepts --ephemeral for the wroot late-load.
+mapfile -t ksu332_helpers < <(find payloads -maxdepth 1 -type f -name 'ksud-332-*' | sort)
+if [ "${#ksu332_helpers[@]}" -eq 0 ]; then
+    echo "no payloads/ksud-332-* helpers found" >&2
+    exit 1
+fi
+for helper in "${ksu332_helpers[@]}"; do
+    printf '%s  %s\n' "$KSU332_KSUD_SHA256" "$helper" | sha256sum -c -
+    grep -aq '3\.3\.2 (uapi: 7)' "$helper"
+    grep -aq 'allow-shell' "$helper"
+    grep -aq 'ephemeral' "$helper"
+    grep -aq '/data/local/tmp/.ksud-stage' "$helper"
+done
+
 # Experimental SukiSU-Nova v3.0.0 Samsung KDP helper. It embeds our KDP/RKP/
 # DEFEX LKM, uses official v3.0.0 UAPI 6 and has no legacy --ephemeral flag.
 mapfile -t nova_helpers < <(find payloads -maxdepth 1 -type f -name 'ksud-nova-*' | sort)
@@ -109,6 +128,12 @@ grep -q '32680L, "v3.3.1", "3.3.1"' "$provider"
 grep -q '"ksud-331"' "$provider"
 grep -q '"b4a059ace71de2fa65cc7f12b1c58d55fc23ab25e057ee4230ce779742abe450"' "$provider"
 grep -q '13_637_206L' "$provider"
+grep -q '32767L, "v3.3.2", "3.3.2"' "$provider"
+grep -q '"ksud-332", "--ephemeral --allow-shell"' "$provider"
+grep -q '"KernelSU_v3.3.2_32767-release.apk"' "$provider"
+grep -q '"6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790"' "$provider"
+grep -q '14_877_611L' "$provider"
+grep -q 'https://github.com/tiann/KernelSU/releases/download/v3.3.2/' "$provider"
 grep -q '35000L, "v3.0.0", "3.0.0"' "$provider"
 grep -q '"ksud-nova"' "$provider"
 grep -q '"com.sukisu.nova"' "$provider"
@@ -116,19 +141,19 @@ grep -q '"1202adb835a64d8b3df703da7884a2966f8728c131cffb29fb5f48d31d81ac85"' "$p
 grep -q '12_016_450L' "$provider"
 grep -q 'SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk' "$provider"
 grep -q 'https://github.com/SukiSU-Nova/SukiSU-Nova/releases/download/v3.0.0/' "$provider"
+grep -q 'Provider.KSU332' app/src/main/java/dev/lukag/timemygalaxy/ManagerPin.java
+grep -q 'Provider.KSU332_ID' app/src/main/java/dev/lukag/timemygalaxy/PayloadChannel.java
+grep -q 'Provider.KSU332' app/src/main/java/dev/lukag/timemygalaxy/CustomPayload.java
+grep -q 'provider332Switch' app/src/main/res/layout/page_tools.xml
 grep -q 'Provider.SUKISU' app/src/main/java/dev/lukag/timemygalaxy/ManagerPin.java
 grep -q 'Provider.SUKISU_ID' app/src/main/java/dev/lukag/timemygalaxy/PayloadChannel.java
 grep -q 'Provider.SUKISU' app/src/main/java/dev/lukag/timemygalaxy/CustomPayload.java
-if grep -Eq '32767|v3\.3\.2|KernelSU_v3\.3\.2' "$provider" \
-    app/src/main/res/layout/page_tools.xml; then
-    echo "stale KernelSU v3.3.2 reference remains" >&2
-    exit 1
-fi
 
 # Legacy late-load keeps --ephemeral for Samsung DEFEX; Next does not take it.
 grep -qF 'LARGS=\"--ephemeral --allow-shell\"' exploit/src/wroot_stage.c
 grep -qF 'LARGS=\"--allow-shell\"' exploit/src/wroot_stage.c
 grep -qF 'kernelsu-331) PKG=' exploit/src/wroot_stage.c
+grep -qF 'kernelsu-332) PKG=" WR_PKG "; LARGS=\"--ephemeral --allow-shell\"' exploit/src/wroot_stage.c
 grep -qF 'sukisu-nova) PKG=' exploit/src/wroot_stage.c
 grep -qF 'WR_NOVA_PKG' exploit/src/wroot_stage.c
 grep -qF 'late-load --ephemeral --allow-shell' exploit/src/wr_timerfd.c
@@ -148,4 +173,4 @@ grep -q 'https://api.github.com/repos/itselinachan/time-my-galaxy/releases/lates
     app/src/main/java/dev/lukag/timemygalaxy/UpdateCheck.java
 grep -q 'https://github.com/itselinachan/time-my-galaxy' app/build.gradle
 
-echo "KernelSU component verification passed (${#found[@]} legacy helpers, ${#next_helpers[@]} next helpers, ${#ksu331_helpers[@]} 3.3.1 KDP helpers, ${#nova_helpers[@]} SukiSU-Nova KDP helpers)"
+echo "KernelSU component verification passed (${#found[@]} legacy helpers, ${#next_helpers[@]} next helpers, ${#ksu331_helpers[@]} 3.3.1 KDP helpers, ${#ksu332_helpers[@]} 3.3.2 KDP helpers, ${#nova_helpers[@]} SukiSU-Nova KDP helpers)"

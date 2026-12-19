@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v1.7.8)"
+        description: "Release tag (e.g. v1.7.9)"
         required: true
-        default: "v1.7.8"
+        default: "v1.7.9"
 
 permissions:
   contents: write
@@ -65,6 +65,12 @@ jobs:
             'b4a059ace71de2fa65cc7f12b1c58d55fc23ab25e057ee4230ce779742abe450' \
             'KernelSU_v3.3.1_32680-release.apk' | sha256sum -c -
           test "$(stat -c %s KernelSU_v3.3.1_32680-release.apk)" = 13637206
+          curl -fsSL --retry 3 -o KernelSU_v3.3.2_32767-release.apk \
+            https://github.com/tiann/KernelSU/releases/download/v3.3.2/KernelSU_v3.3.2_32767-release.apk
+          printf '%s  %s\n' \
+            '6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790' \
+            'KernelSU_v3.3.2_32767-release.apk' | sha256sum -c -
+          test "$(stat -c %s KernelSU_v3.3.2_32767-release.apk)" = 14877611
           curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors             -o SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk \
             https://github.com/SukiSU-Nova/SukiSU-Nova/releases/download/v3.0.0/SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk
           printf '%s  %s\n' \
@@ -94,16 +100,16 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: "Time-My-Galaxy ${{ inputs.tag }}"
           body: |
-            Time-My-Galaxy debug build. The default legacy KernelSU provider stays on the original Samsung-patched v3.2.5 helpers (upstream tiann/KernelSU v3.3.2's stock LKM hard-froze Samsung devices during late-load because it lacks KDP/RKP/DEFEX and no-patch-text handling). This release adds an opt-in, experimental Samsung KDP SukiSU-Nova v3.0.0 provider for `6.1.162-android14-11` payloads; the opt-in experimental Samsung KDP KernelSU v3.3.1 provider remains available.
+            Time-My-Galaxy debug build. The default legacy KernelSU provider stays on the original Samsung-patched v3.2.5 helpers (upstream tiann/KernelSU v3.3.2's stock LKM hard-froze Samsung devices during late-load because it lacks KDP/RKP/DEFEX and no-patch-text handling). This release adds an opt-in, experimental Samsung KDP KernelSU v3.3.2 provider for `6.1.162-android14-11` payloads; the opt-in experimental Samsung KDP KernelSU v3.3.1 and SukiSU-Nova v3.0.0 providers remain available.
 
-            - `${{ env.ASSET }}` — debug-signed app (versionName 1.7.8, versionCode 17). Payload bundles are fetched from this fork's signed `payloads` release and signed with the fork's rotated payload certificate.
+            - `${{ env.ASSET }}` — debug-signed app (versionName 1.7.9, versionCode 18). Payload bundles are fetched from this fork's signed `payloads` release and signed with the fork's rotated payload certificate.
             - `SHA256SUMS.txt` — SHA-256 for the APK.
 
-            KernelSU manager pins: default v3.2.5 (`me.weishu.kernelsu`, versionCode 32525), `KernelSU_v3.2.5_32525-release.apk` — sha256 `1417081413bf7ab1de8e440ecbcb62685037c8f28f048f0f8b79e305b31ab916` (9,083,665 B); experimental v3.3.1 (`me.weishu.kernelsu`, versionCode 32680), `KernelSU_v3.3.1_32680-release.apk` — sha256 `b4a059ace71de2fa65cc7f12b1c58d55fc23ab25e057ee4230ce779742abe450` (13,637,206 B); experimental SukiSU-Nova v3.0.0 (`com.sukisu.nova`, versionCode 35000), `SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk` — sha256 `1202adb835a64d8b3df703da7884a2966f8728c131cffb29fb5f48d31d81ac85` (12,016,450 B).
+            KernelSU manager pins: default v3.2.5 (`me.weishu.kernelsu`, versionCode 32525), `KernelSU_v3.2.5_32525-release.apk` — sha256 `1417081413bf7ab1de8e440ecbcb62685037c8f28f048f0f8b79e305b31ab916` (9,083,665 B); experimental v3.3.1 (`me.weishu.kernelsu`, versionCode 32680), `KernelSU_v3.3.1_32680-release.apk` — sha256 `b4a059ace71de2fa65cc7f12b1c58d55fc23ab25e057ee4230ce779742abe450` (13,637,206 B); experimental v3.3.2 (`me.weishu.kernelsu`, versionCode 32767, UAPI 7), `KernelSU_v3.3.2_32767-release.apk` — sha256 `6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790` (14,877,611 B); experimental SukiSU-Nova v3.0.0 (`com.sukisu.nova`, versionCode 35000), `SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk` — sha256 `1202adb835a64d8b3df703da7884a2966f8728c131cffb29fb5f48d31d81ac85` (12,016,450 B).
 
-            The experimental v3.3.1 KDP provider uses a self-built LKM (Samsung KDP/RKP/DEFEX, live text patching disabled, vermagic `6.1.162-android14-11`, `module_layout` CRC `0xea759d7f`) embedded in `payloads/ksud-331-6.1.162-android14-11`. The experimental SukiSU-Nova v3.0.0 KDP provider uses a self-built LKM with the same Samsung KDP/RKP/DEFEX/no-patch-text handling (UAPI 6, `3.0.0 (uapi: 6)`) embedded in `payloads/ksud-nova-6.1.162-android14-11` alongside the pinned official `ksuinit` and BuiltZygisk assets. Both are opt-in, require confirmation, use separate manager packages where applicable, and are not yet device-verified on SM-A376B. Switching back to v3.2.5 restores the v3.2.5 manager and removes `com.sukisu.nova`. KernelSU-Next 3.4.2 and the DirtyFrag/Samsung fallback are unchanged. The v3.3.2 upgrade attempt remains preserved on branch `attempt/ksu-v3.3.2` and is not safe to run on Samsung devices.
+            The experimental v3.3.1 KDP provider uses a self-built LKM (Samsung KDP/RKP/DEFEX, live text patching disabled, vermagic `6.1.162-android14-11`, `module_layout` CRC `0xea759d7f`) embedded in `payloads/ksud-331-6.1.162-android14-11`. The experimental v3.3.2 KDP provider uses a self-built LKM from `tools/ksu-332/` (`3.3.2 (uapi: 7)`, same Samsung KDP/RKP/DEFEX/no-patch-text handling, ephemeral late-load mode, vermagic `6.1.162-android14-11`, `module_layout` CRC `0xea759d7f`) embedded in `payloads/ksud-332-6.1.162-android14-11`. The experimental SukiSU-Nova v3.0.0 KDP provider uses a self-built LKM with the same Samsung KDP/RKP/DEFEX/no-patch-text handling (UAPI 6, `3.0.0 (uapi: 6)`) embedded in `payloads/ksud-nova-6.1.162-android14-11` alongside the pinned official `ksuinit` and BuiltZygisk assets. All three are opt-in, require confirmation, use separate manager packages where applicable, and are not yet device-verified on SM-A376B. Switching back to v3.2.5 restores the v3.2.5 manager and removes `com.sukisu.nova`. KernelSU-Next 3.4.2 and the DirtyFrag/Samsung fallback are unchanged. The earlier unsafe stock v3.3.2 upgrade attempt remains preserved on branch `attempt/ksu-v3.3.2`; the stock upstream v3.3.2 LKM is not shipped.
 
-            Warnings: debug keystore; root is per-boot; a failed plant or experimental 3.3.1 / SukiSU-Nova load can freeze or panic the device — keep a hard-reboot path (Power + Volume Down ~10 s).
+            Warnings: debug keystore; root is per-boot; a failed plant or experimental 3.3.1 / 3.3.2 / SukiSU-Nova load can freeze or panic the device — keep a hard-reboot path (Power + Volume Down ~10 s).
           files: |
             release/${{ env.ASSET }}
             release/SHA256SUMS.txt
